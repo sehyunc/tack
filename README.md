@@ -22,7 +22,7 @@ The agent is the primary writer. On the page, a human can change a ticket status
 You need Node 22 or later.
 
 ```sh
-git clone <this repo> tack && cd tack
+git clone https://github.com/sehyunc/tack.git && cd tack
 npm ci
 npm run build
 npm start

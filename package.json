@@ -1,0 +1,38 @@
+{
+  "name": "tack",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "build": "npm run build:layout && npm run build:server && npm run build:ui",
+    "build:layout": "esbuild src/layout/layout.ts --bundle --format=esm --platform=neutral --outfile=dist-layout/layout.mjs",
+    "build:server": "esbuild server/index.ts --bundle --format=esm --platform=node --target=node22 --packages=external --outfile=dist-server/index.mjs",
+    "build:ui": "tsc --noEmit -p tsconfig.json && vite build",
+    "start": "node dist-server/index.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "smoke": "node scripts/smoke.mjs",
+    "check:layout": "node scripts/check-layout.mjs scripts/fixtures/demo.json scripts/fixtures/with-children.json",
+    "test:mcp": "node scripts/mcp-test.mjs",
+    "test:agent": "node scripts/agent-tools.test.mjs",
+    "test:collapse": "node scripts/collapse.test.mjs"
+  },
+  "dependencies": {
+    "@fontsource/inter": "5.3.0",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "@tldraw/assets": "5.6.2",
+    "react": "19.2.1",
+    "react-dom": "19.2.1",
+    "tldraw": "5.6.2",
+    "zod": "3.25.76"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.11",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.0",
+    "esbuild": "0.28.2",
+    "playwright-core": "1.65.1",
+    "typescript": "7.0.2",
+    "vite": "8.4.0"
+  }
+}

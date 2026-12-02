@@ -1,0 +1,760 @@
+{
+	"id": "demo",
+	"name": "Mail Archive (demo)",
+	"prefix": "MA",
+	"milestones": [
+		{
+			"id": "m0",
+			"name": "Stage 0 — Design decisions"
+		},
+		{
+			"id": "m1",
+			"name": "Stage 1 — Project skeleton"
+		},
+		{
+			"id": "m2",
+			"name": "Stage 2 — Import"
+		},
+		{
+			"id": "m3",
+			"name": "Stage 3 — Index"
+		},
+		{
+			"id": "m4",
+			"name": "Stage 4 — Search"
+		},
+		{
+			"id": "m5",
+			"name": "Stage 5 — Web page"
+		},
+		{
+			"id": "m6",
+			"name": "Stage 6 — Release"
+		}
+	],
+	"tickets": [
+		{
+			"id": "MA-1",
+			"title": "Goal and scope: one archive for all mail",
+			"status": "done",
+			"milestone": "m0",
+			"parent": null,
+			"blockers": [],
+			"assignee": null,
+			"labels": [
+				"A1",
+				"A2"
+			],
+			"priority": "none",
+			"description": "",
+			"created_at": "2026-12-01T00:00:00Z",
+			"updated_at": "2026-12-01T00:00:00Z"
+		},
+		{
+			"id": "MA-2",
+			"title": "Storage format and folder layout",
+			"status": "done",
+			"milestone": "m0",
+			"parent": null,
+			"blockers": [
+				"MA-1"
+			],
+			"assignee": null,
+			"labels": [
+				"A3-A6"
+			],
+			"priority": "none",
+			"description": "",
+			"created_at": "2026-12-01T00:00:00Z",
+			"updated_at": "2026-12-01T00:00:00Z"
+		},
+		{
+			"id": "MA-3",
+			"title": "Parts: import, index, search, page",
+			"status": "done",
+			"milestone": "m0",
+			"parent": null,
+			"blockers": [
+				"MA-1"
+			],
+			"assignee": null,
+			"labels": [
+				"A7-A13"
+			],
+			"priority": "none",
+			"description": "",
+			"created_at": "2026-12-01T00:00:00Z",
+			"updated_at": "2026-12-01T00:00:00Z"
+		},
+		{
+			"id": "MA-4",
+			"title": "Limits: local only, no cloud service",
+			"status": "done",
+			"milestone": "m0",
+			"parent": null,
+			"blockers": [
+				"MA-1"
+			],
+			"assignee": null,
+			"labels": [
+				"A14-A18"
+			],
+			"priority": "none",
+			"description": "",
+			"created_at": "2026-12-01T00:00:00Z",
+			"updated_at": "2026-12-01T00:00:00Z"
+		},
+		{
+			"id": "MA-5",
+			"title": "Accept the review findings and repairs",
+			"status": "needs_human",
+			"milestone": "m0",
+			"parent": null,
+			"blockers": [
+				"MA-3"
+			],
+			"assignee": null,
+			"labels": [
+				"D1",
+				"C1"
+			],
+			"priority": "none",
+			"description": "",
+			"created_at": "2026-12-01T00:00:00Z",
+			"updated_at": "2026-12-01T00:00:00Z"
+		},
+		{
+			"id": "MA-6",
+			"title": "Confirm the search quality measure",
+			"status": "needs_human",
+			"milestone": "m0",
+			"parent": null,
+			"blockers": [
+				"MA-3"
+			],
+			"assignee": null,
+			"labels": [
+				"A20",
+				"D2"
+			],
+			"priority": "none",
+			"description": "",
+			"created_at": "2026-12-01T00:00:00Z",
+			"updated_at": "2026-12-01T00:00:00Z"
+		},
+		{
+			"id": "MA-7",
+			"title": "Full index first, or stepwise index",
+			"status": "needs_human",
+			"milestone": "m0",
+			"parent": null,
+			"blockers": [
+				"MA-3"
+			],
+			"assignee": null,
+			"labels": [
+				"A9",
+				"B10"
+			],
+			"priority": "none",
+			"description": "",
+			"created_at": "2026-12-01T00:00:00Z",
+			"updated_at": "2026-12-01T00:00:00Z"
+		},
+		{
+			"id": "MA-8",
+			"title": "Make the repository and the build",
+			"status": "done",
+			"milestone": "m1",
+			"parent": null,
+			"blockers": [
+				"MA-3"
+			],
+			"assignee": null,
+			"labels": [
+				"A21",
+				"C9"
+			],
+			"priority": "none",
+			"description": "",
+			"created_at": "2026-12-01T00:00:00Z",
+			"updated_at": "2026-12-01T00:00:00Z"
+		},
+		{
+			"id": "MA-9",
+			"title": "Remove the sample code and unused folders",
+			"status": "done",
+			"milestone": "m1",
+			"parent": null,
+			"blockers": [
+				"MA-8"
+			],
+			"assignee": null,
+			"labels": [
+				"A22",
+				"C11"
+			],
+			"priority": "none",
+			"description": "",
+			"created_at": "2026-12-01T00:00:00Z",
+			"updated_at": "2026-12-01T00:00:00Z"
+		},
+		{
+			"id": "MA-10",
+			"title": "Placeholder importer; core tests pass",
+			"status": "done",
+			"milestone": "m1",
+			"parent": null,
+			"blockers": [
+				"MA-9"
+			],
+			"assignee": null,
+			"labels": [
+				"B27",
+				"C14"
+			],
+			"priority": "none",
+			"description": "",
+			"created_at": "2026-12-01T00:00:00Z",
+			"updated_at": "2026-12-01T00:00:00Z"
+		},
+		{
+			"id": "MA-11",
+			"title": "Check the build in a container",
+			"status": "done",
+			"milestone": "m1",
+			"parent": null,
+			"blockers": [
+				"MA-8"
+			],
+			"assignee": null,
+			"labels": [
+				"C16"
+			],
+			"priority": "none",
+			"description": "",
+			"created_at": "2026-12-01T00:00:00Z",
+			"updated_at": "2026-12-01T00:00:00Z"
+		},
+		{
+			"id": "MA-12",
+			"title": "cli.py: start one import run",
+			"status": "backlog",
+			"milestone": "m1",
+			"parent": null,
+			"blockers": [
+				"MA-10",
+				"MA-11"
+			],
+			"assignee": null,
+			"labels": [
+				"B20"
+			],
+			"priority": "none",
+			"description": "",
+			"created_at": "2026-12-01T00:00:00Z",
+			"updated_at": "2026-12-01T00:00:00Z"
+		},
+		{
+			"id": "MA-13",
+			"title": "config.py: paths and limits",
+			"status": "backlog",
+			"milestone": "m1",
+			"parent": null,
+			"blockers": [
+				"MA-10",
+				"MA-11"
+			],
+			"assignee": null,
+			"labels": [
+				"B21"
+			],
+			"priority": "none",
+			"description": "",
+			"created_at": "2026-12-01T00:00:00Z",
+			"updated_at": "2026-12-01T00:00:00Z"
+		},
+		{
+			"id": "MA-14",
+			"title": "Remove the old flags and the debug mode",
+			"status": "backlog",
+			"milestone": "m1",
+			"parent": null,
+			"blockers": [
+				"MA-12",
+				"MA-13"
+			],
+			"assignee": null,
+			"labels": [
+				"B22",
+				"B26"
+			],
+			"priority": "none",
+			"description": "",
+			"created_at": "2026-12-01T00:00:00Z",
+			"updated_at": "2026-12-01T00:00:00Z"
+		},
+		{
+			"id": "MA-15",
+			"title": "Mailbox reader (mbox and Maildir)",
+			"status": "done",
+			"milestone": "m2",
+			"parent": null,
+			"blockers": [
+				"MA-2"
+			],
+			"assignee": null,
+			"labels": [
+				"A3",
+				"A4"
+			],
+			"priority": "none",
+			"description": "",
+			"created_at": "2026-12-01T00:00:00Z",
+			"updated_at": "2026-12-01T00:00:00Z"
+		},
+		{
+			"id": "MA-16",
+			"title": "Attachment folder and the size test",
+			"status": "backlog",
+			"milestone": "m2",
+			"parent": null,
+			"blockers": [
+				"MA-15"
+			],
+			"assignee": null,
+			"labels": [
+				"B16"
+			],
+			"priority": "none",
+			"description": "",
+			"created_at": "2026-12-01T00:00:00Z",
+			"updated_at": "2026-12-01T00:00:00Z"
+		},
+		{
+			"id": "MA-17",
+			"title": "Broken messages of the 2019 export",
+			"status": "needs_human",
+			"milestone": "m2",
+			"parent": null,
+			"blockers": [
+				"MA-15"
+			],
+			"assignee": null,
+			"labels": [
+				"D6"
+			],
+			"priority": "none",
+			"description": "",
+			"created_at": "2026-12-01T00:00:00Z",
+			"updated_at": "2026-12-01T00:00:00Z"
+		},
+		{
+			"id": "MA-18",
+			"title": "Source for contacts and labels",
+			"status": "needs_human",
+			"milestone": "m2",
+			"parent": null,
+			"blockers": [
+				"MA-15"
+			],
+			"assignee": null,
+			"labels": [
+				"D7"
+			],
+			"priority": "none",
+			"description": "",
+			"created_at": "2026-12-01T00:00:00Z",
+			"updated_at": "2026-12-01T00:00:00Z"
+		},
+		{
+			"id": "MA-19",
+			"title": "Threads, duplicate messages, time zones",
+			"status": "needs_human",
+			"milestone": "m2",
+			"parent": null,
+			"blockers": [
+				"MA-15"
+			],
+			"assignee": null,
+			"labels": [
+				"D8",
+				"D9",
+				"D10"
+			],
+			"priority": "none",
+			"description": "",
+			"created_at": "2026-12-01T00:00:00Z",
+			"updated_at": "2026-12-01T00:00:00Z"
+		},
+		{
+			"id": "MA-20",
+			"title": "Measure the import speed on sample mail",
+			"status": "backlog",
+			"milestone": "m2",
+			"parent": null,
+			"blockers": [
+				"MA-16"
+			],
+			"assignee": null,
+			"labels": [
+				"B17"
+			],
+			"priority": "none",
+			"description": "",
+			"created_at": "2026-12-01T00:00:00Z",
+			"updated_at": "2026-12-01T00:00:00Z"
+		},
+		{
+			"id": "MA-21",
+			"title": "Index size and memory limit",
+			"status": "backlog",
+			"milestone": "m3",
+			"parent": null,
+			"blockers": [
+				"MA-11"
+			],
+			"assignee": null,
+			"labels": [
+				"B1"
+			],
+			"priority": "none",
+			"description": "",
+			"created_at": "2026-12-01T00:00:00Z",
+			"updated_at": "2026-12-01T00:00:00Z"
+		},
+		{
+			"id": "MA-22",
+			"title": "Tokenizer; no stop words; no stemming",
+			"status": "backlog",
+			"milestone": "m3",
+			"parent": null,
+			"blockers": [
+				"MA-12"
+			],
+			"assignee": null,
+			"labels": [
+				"B2",
+				"B3",
+				"B24"
+			],
+			"priority": "none",
+			"description": "",
+			"created_at": "2026-12-01T00:00:00Z",
+			"updated_at": "2026-12-01T00:00:00Z"
+		},
+		{
+			"id": "MA-23",
+			"title": "Read-only open of the mail store",
+			"status": "backlog",
+			"milestone": "m3",
+			"parent": null,
+			"blockers": [
+				"MA-13",
+				"MA-16"
+			],
+			"assignee": null,
+			"labels": [
+				"A11",
+				"B25"
+			],
+			"priority": "none",
+			"description": "",
+			"created_at": "2026-12-01T00:00:00Z",
+			"updated_at": "2026-12-01T00:00:00Z"
+		},
+		{
+			"id": "MA-24",
+			"title": "Index build runs end to end",
+			"status": "backlog",
+			"milestone": "m3",
+			"parent": null,
+			"blockers": [
+				"MA-21",
+				"MA-22",
+				"MA-23"
+			],
+			"assignee": null,
+			"labels": [
+				"A12"
+			],
+			"priority": "none",
+			"description": "",
+			"created_at": "2026-12-01T00:00:00Z",
+			"updated_at": "2026-12-01T00:00:00Z"
+		},
+		{
+			"id": "MA-25",
+			"title": "Query parser: words, phrases, dates",
+			"status": "backlog",
+			"milestone": "m4",
+			"parent": null,
+			"blockers": [
+				"MA-7",
+				"MA-16",
+				"MA-20"
+			],
+			"assignee": null,
+			"labels": [
+				"B9",
+				"B10"
+			],
+			"priority": "none",
+			"description": "",
+			"created_at": "2026-12-01T00:00:00Z",
+			"updated_at": "2026-12-01T00:00:00Z"
+		},
+		{
+			"id": "MA-26",
+			"title": "Ranking function and defaults",
+			"status": "backlog",
+			"milestone": "m4",
+			"parent": null,
+			"blockers": [
+				"MA-25"
+			],
+			"assignee": null,
+			"labels": [
+				"B5",
+				"B6",
+				"A8"
+			],
+			"priority": "none",
+			"description": "",
+			"created_at": "2026-12-01T00:00:00Z",
+			"updated_at": "2026-12-01T00:00:00Z"
+		},
+		{
+			"id": "MA-27",
+			"title": "Quality score on the test queries",
+			"status": "backlog",
+			"milestone": "m4",
+			"parent": null,
+			"blockers": [
+				"MA-6",
+				"MA-25"
+			],
+			"assignee": null,
+			"labels": [
+				"A20",
+				"B18"
+			],
+			"priority": "none",
+			"description": "",
+			"created_at": "2026-12-01T00:00:00Z",
+			"updated_at": "2026-12-01T00:00:00Z"
+		},
+		{
+			"id": "MA-28",
+			"title": "Result snippets and highlight",
+			"status": "ready",
+			"milestone": "m4",
+			"parent": null,
+			"blockers": [
+				"MA-10"
+			],
+			"assignee": null,
+			"labels": [
+				"A24"
+			],
+			"priority": "none",
+			"description": "",
+			"created_at": "2026-12-01T00:00:00Z",
+			"updated_at": "2026-12-01T00:00:00Z"
+		},
+		{
+			"id": "MA-29",
+			"title": "Remove the legacy search path",
+			"status": "backlog",
+			"milestone": "m4",
+			"parent": null,
+			"blockers": [
+				"MA-10"
+			],
+			"assignee": null,
+			"labels": [
+				"B4"
+			],
+			"priority": "none",
+			"description": "",
+			"created_at": "2026-12-01T00:00:00Z",
+			"updated_at": "2026-12-01T00:00:00Z"
+		},
+		{
+			"id": "MA-30",
+			"title": "Search help page",
+			"status": "backlog",
+			"milestone": "m4",
+			"parent": null,
+			"blockers": [
+				"MA-26",
+				"MA-27",
+				"MA-28"
+			],
+			"assignee": null,
+			"labels": [
+				"A24"
+			],
+			"priority": "none",
+			"description": "",
+			"created_at": "2026-12-01T00:00:00Z",
+			"updated_at": "2026-12-01T00:00:00Z"
+		},
+		{
+			"id": "MA-31",
+			"title": "Page layout and the result list",
+			"status": "backlog",
+			"milestone": "m5",
+			"parent": null,
+			"blockers": [
+				"MA-5"
+			],
+			"assignee": null,
+			"labels": [
+				"B7",
+				"B13"
+			],
+			"priority": "none",
+			"description": "",
+			"created_at": "2026-12-01T00:00:00Z",
+			"updated_at": "2026-12-01T00:00:00Z"
+		},
+		{
+			"id": "MA-32",
+			"title": "Message view: headers, body, attachments",
+			"status": "backlog",
+			"milestone": "m5",
+			"parent": null,
+			"blockers": [
+				"MA-14",
+				"MA-24",
+				"MA-30",
+				"MA-31"
+			],
+			"assignee": null,
+			"labels": [
+				"A13"
+			],
+			"priority": "none",
+			"description": "",
+			"created_at": "2026-12-01T00:00:00Z",
+			"updated_at": "2026-12-01T00:00:00Z"
+		},
+		{
+			"id": "MA-33",
+			"title": "Keyboard commands and deep links",
+			"status": "backlog",
+			"milestone": "m5",
+			"parent": null,
+			"blockers": [
+				"MA-32"
+			],
+			"assignee": null,
+			"labels": [
+				"B11",
+				"B12",
+				"A17"
+			],
+			"priority": "none",
+			"description": "",
+			"created_at": "2026-12-01T00:00:00Z",
+			"updated_at": "2026-12-01T00:00:00Z"
+		},
+		{
+			"id": "MA-34",
+			"title": "Three browsers or more in the test",
+			"status": "backlog",
+			"milestone": "m5",
+			"parent": null,
+			"blockers": [
+				"MA-33"
+			],
+			"assignee": null,
+			"labels": [
+				"B14",
+				"B15"
+			],
+			"priority": "none",
+			"description": "",
+			"created_at": "2026-12-01T00:00:00Z",
+			"updated_at": "2026-12-01T00:00:00Z"
+		},
+		{
+			"id": "MA-35",
+			"title": "Version number and release notes",
+			"status": "needs_human",
+			"milestone": "m6",
+			"parent": null,
+			"blockers": [
+				"MA-4"
+			],
+			"assignee": null,
+			"labels": [
+				"D3"
+			],
+			"priority": "none",
+			"description": "",
+			"created_at": "2026-12-01T00:00:00Z",
+			"updated_at": "2026-12-01T00:00:00Z"
+		},
+		{
+			"id": "MA-36",
+			"title": "Installer design",
+			"status": "needs_human",
+			"milestone": "m6",
+			"parent": null,
+			"blockers": [
+				"MA-4"
+			],
+			"assignee": null,
+			"labels": [
+				"D4",
+				"D5"
+			],
+			"priority": "none",
+			"description": "",
+			"created_at": "2026-12-01T00:00:00Z",
+			"updated_at": "2026-12-01T00:00:00Z"
+		},
+		{
+			"id": "MA-37",
+			"title": "Second review before release",
+			"status": "backlog",
+			"milestone": "m6",
+			"parent": null,
+			"blockers": [
+				"MA-34",
+				"MA-35"
+			],
+			"assignee": null,
+			"labels": [
+				"A17"
+			],
+			"priority": "none",
+			"description": "",
+			"created_at": "2026-12-01T00:00:00Z",
+			"updated_at": "2026-12-01T00:00:00Z"
+		},
+		{
+			"id": "MA-38",
+			"title": "Release 1.0 and the backup guide",
+			"status": "backlog",
+			"milestone": "m6",
+			"parent": null,
+			"blockers": [
+				"MA-36",
+				"MA-37"
+			],
+			"assignee": null,
+			"labels": [
+				"A1",
+				"A14"
+			],
+			"priority": "none",
+			"description": "",
+			"created_at": "2026-12-01T00:00:00Z",
+			"updated_at": "2026-12-01T00:00:00Z"
+		}
+	],
+	"context": []
+}

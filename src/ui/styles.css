@@ -1,0 +1,1144 @@
+/* One system for all UI sizes.
+   Spacing: 4-point grid. Type: macOS text styles (Inter). Radii: 4 / 8 / 12. Controls: 24 / 28 / 32.
+   Raw px values below are only 1px borders, zoom-compensated calc(... / var(--tl-zoom)) values, sizes fixed by
+   the layout constants (src/layout/layout.ts), glyph sizes of dots and avatars, and 2px optical nudges. */
+:root {
+	--vib-font: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+	--vib-text: #1d1d1f;
+	--vib-text-2: #3a3a3c;
+	--vib-muted: #8a8a8e;
+	--vib-muted-2: #6e6e73;
+	--vib-line: #e6e6e8;
+	--vib-rail-bg: #ffffff;
+	--vib-canvas-bg: #f2f2f3;
+	--vib-fill: #f2f2f3;
+	--vib-fill-2: #ececee;
+	--vib-blue: #2f6fed;
+	--vib-edge: #9a9ca3;
+
+	/* spacing (4-point grid); --sp-half is only for optical nudges inside a chip or an icon */
+	--sp-half: 2px;
+	--sp-1: 4px;
+	--sp-2: 8px;
+	--sp-3: 12px;
+	--sp-4: 16px;
+	--sp-5: 20px;
+	--sp-6: 24px;
+	--sp-8: 32px;
+
+	/* type scale: size / line height */
+	--fs-caption: 11px;
+	--lh-caption: 14px;
+	--fs-small: 12px;
+	--lh-small: 16px;
+	--fs-body: 13px;
+	--lh-body: 18px;
+	--fs-title3: 15px;
+	--lh-title3: 20px;
+	--fs-title2: 17px;
+	--lh-title2: 22px;
+	--fw-regular: 400;
+	--fw-medium: 500;
+	--fw-semibold: 600;
+
+	/* radii */
+	--r-sm: 4px; /* chips, small controls */
+	--r-md: 8px; /* cards, buttons, inputs, list rows */
+	--r-lg: 12px; /* panels, floating bars, frames */
+
+	/* control heights and icon sizes */
+	--h-compact: 24px; /* compact rows, chips */
+	--h-control: 28px; /* buttons, list rows, inputs */
+	--h-primary: 32px; /* primary button, floating bars */
+	--icon-sm: 12px;
+	--icon-md: 16px;
+
+	/* layout insets */
+	--rail-inset: var(--sp-4); /* text left edge of every block in a rail */
+	--row-pad: var(--sp-2); /* horizontal padding of a list row; the rail or list pads the other half */
+	--tree-step: var(--sp-4); /* indent of one tree level */
+	--float-inset: var(--sp-3); /* floating elements to the canvas edges */
+	--card-pad: var(--sp-3); /* card inner inset, all sides */
+	--frame-inset: var(--sp-6); /* FRAME_PAD_X */
+}
+
+html,
+body,
+#root {
+	margin: 0;
+	height: 100%;
+	overflow: hidden;
+	font-family: var(--vib-font);
+	font-size: var(--fs-body);
+	line-height: var(--lh-body);
+	color: var(--vib-text);
+	background: var(--vib-canvas-bg);
+}
+
+button {
+	font: inherit;
+	color: inherit;
+}
+
+.vib-app {
+	display: grid;
+	grid-template-columns: 264px minmax(0, 1fr) 360px;
+	height: 100%;
+}
+
+/* ---------- canvas ---------- */
+.vib-canvas {
+	position: relative;
+	min-width: 0;
+}
+.vib-canvas .tl-container {
+	--color-background: var(--vib-canvas-bg);
+	font-family: var(--vib-font);
+}
+/* floating bars: 12 from the canvas edges, 32 high, inner padding 8 / 12 */
+.vib-topbar {
+	position: absolute;
+	z-index: 400;
+	top: var(--float-inset);
+	left: var(--float-inset);
+	box-sizing: border-box;
+	height: var(--h-primary);
+	display: flex;
+	gap: var(--sp-2);
+	align-items: center;
+	padding: 0 var(--sp-3);
+	background: rgba(255, 255, 255, 0.92);
+	border-radius: var(--r-lg);
+	box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1);
+	pointer-events: none;
+	font-size: var(--fs-body);
+	line-height: var(--lh-body);
+	font-weight: var(--fw-medium);
+}
+.vib-topbar__name {
+	font-weight: var(--fw-semibold);
+}
+.vib-topbar__meta {
+	color: var(--vib-muted);
+	font-size: var(--fs-small);
+	line-height: var(--lh-small);
+}
+.vib-topbar__saved {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--sp-1);
+	font-size: var(--fs-small);
+	line-height: var(--lh-small);
+	color: var(--vib-muted);
+}
+.vib-topbar__icon {
+	color: var(--vib-muted-2);
+	flex: none;
+}
+.vib-topright {
+	position: absolute;
+	z-index: 400;
+	top: var(--float-inset);
+	right: var(--float-inset);
+	display: flex;
+	align-items: center;
+	gap: var(--sp-2);
+}
+.vib-copylink {
+	box-sizing: border-box;
+	height: var(--h-primary);
+	border: none;
+	background: var(--vib-blue);
+	color: #fff;
+	font-weight: var(--fw-medium);
+	font-size: var(--fs-body);
+	line-height: var(--lh-body);
+	padding: 0 var(--sp-3);
+	border-radius: var(--r-md);
+	cursor: pointer;
+}
+.vib-copylink:hover {
+	background: #2561d6;
+}
+/* tldraw keeps its main toolbar 8 from the bottom edge; 4 more puts it on the 12 inset */
+.vib-canvas .tlui-main-toolbar__inner {
+	margin-bottom: var(--sp-1);
+}
+.vib-canvas .tlui-toolbar__inner,
+.vib-canvas .tlui-toolbar {
+	border-radius: var(--r-lg);
+}
+.vib-toast {
+	position: absolute;
+	z-index: 500;
+	/* below the top bar: inset + bar + inset */
+	top: calc(var(--float-inset) + var(--h-primary) + var(--float-inset));
+	left: 50%;
+	transform: translateX(-50%);
+	padding: var(--sp-2) var(--sp-3);
+	border-radius: var(--r-lg);
+	font-size: var(--fs-body);
+	line-height: var(--lh-body);
+	box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+	background: #fff;
+}
+.vib-toast--error {
+	background: #fff1f1;
+	color: #b4232a;
+	border: 1px solid #f3c2c4;
+}
+
+/* ---------- card ---------- */
+/* Parent and child cards share one inset (12 on all sides) and one text style, so the title and the id row
+   sit at the same place in both. Sizes: CARD_W x CARD_H, CHILD_W x CHILD_H (layout constants). */
+.vib-card {
+	position: relative;
+	box-sizing: border-box;
+	border-radius: var(--r-md);
+	background: linear-gradient(180deg, var(--wash) 0%, #ffffff 120%);
+	border: 1px solid rgba(0, 0, 0, 0.12);
+	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 3px 10px rgba(0, 0, 0, 0.05);
+	padding: var(--card-pad);
+	display: flex;
+	flex-direction: column;
+	font-family: var(--vib-font);
+	overflow: visible;
+}
+/* status stripe: on the left edge, inside the card inset */
+.vib-card::before {
+	content: '';
+	position: absolute;
+	left: -1px;
+	top: -1px;
+	bottom: -1px;
+	width: var(--sp-1);
+	border-radius: var(--r-md) 0 0 var(--r-md);
+	background: var(--stripe);
+}
+.vib-card--parent {
+	background: linear-gradient(180deg, var(--wash) 0px, #ffffff 160px);
+	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14), 0 4px 14px rgba(0, 0, 0, 0.06);
+}
+.vib-card[data-highlight='source'],
+.vib-card[data-selected='true'] {
+	box-shadow: 0 0 0 max(2px, calc(2.4px / var(--tl-zoom, 1))) var(--vib-blue), 0 4px 14px rgba(47, 111, 237, 0.22);
+}
+.vib-card[data-highlight='linked'] {
+	box-shadow: 0 0 0 max(2px, calc(1.8px / var(--tl-zoom, 1))) #1d1d1f, 0 2px 8px rgba(0, 0, 0, 0.12);
+}
+.vib-card__head {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--sp-2);
+}
+.vib-card__title {
+	flex: 1;
+	font-weight: var(--fw-semibold);
+	font-size: var(--fs-title3);
+	line-height: var(--lh-title3);
+	letter-spacing: -0.005em;
+	display: -webkit-box;
+	-webkit-line-clamp: 2;
+	-webkit-box-orient: vertical;
+	overflow: hidden;
+	overflow-wrap: anywhere;
+}
+/* 24 control on a 20 title line: centred on the first line; its chevron sits on the card inset */
+.vib-card__toggle {
+	flex: none;
+	width: var(--h-compact);
+	height: var(--h-compact);
+	margin: calc(-1 * var(--sp-half)) calc(-1 * var(--sp-1)) 0 0;
+	padding: 0;
+	border: none;
+	border-radius: var(--r-sm);
+	background: transparent;
+	display: grid;
+	place-items: center;
+	cursor: pointer;
+	pointer-events: all;
+	color: #555;
+}
+.vib-card__toggle:hover {
+	background: rgba(0, 0, 0, 0.07);
+}
+.vib-card__bars {
+	display: flex;
+	gap: var(--sp-1);
+	margin-top: var(--sp-2);
+	flex-wrap: wrap;
+}
+.vib-card__bars span {
+	width: var(--sp-5);
+	height: var(--sp-1);
+	border-radius: var(--sp-half);
+}
+/* id row: on the bottom inset; avatar 16 sets its height */
+.vib-card__foot {
+	margin-top: auto;
+	display: flex;
+	align-items: center;
+	gap: var(--sp-2);
+	height: var(--icon-md);
+	font-size: var(--fs-small);
+	line-height: var(--lh-small);
+	color: var(--vib-text-2);
+}
+.vib-card__id {
+	font-weight: var(--fw-medium);
+	color: #48484a;
+	letter-spacing: 0.01em;
+}
+/* Open parent: the id row stays where it is on the closed card (CARD_H - inset - row). */
+.vib-card--parent[data-open='true'] > .vib-card__foot {
+	position: absolute;
+	top: calc(112px - var(--card-pad) - var(--icon-md));
+	left: var(--card-pad);
+	right: var(--card-pad);
+	margin: 0;
+}
+.vib-card__spacer,
+.vib-spacer {
+	flex: 1;
+}
+/* The well holds the children: PARENT_PAD (16) around them minus 8, so 8 around the child cards;
+   children start at CARD_H (112). */
+.vib-card__well {
+	position: absolute;
+	left: var(--sp-2);
+	right: var(--sp-2);
+	top: calc(112px - var(--sp-2));
+	bottom: var(--sp-2);
+	border-radius: var(--r-md);
+	background: rgba(255, 255, 255, 0.9);
+	border: 1px solid rgba(0, 0, 0, 0.07);
+	box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.03);
+}
+.vib-dot {
+	flex: none;
+	display: inline-block;
+	width: var(--sp-2);
+	height: var(--sp-2);
+	border-radius: 50%;
+}
+.vib-dot--sm {
+	width: 6px;
+	height: 6px;
+}
+.vib-avatar {
+	flex: none;
+	width: var(--icon-md);
+	height: var(--icon-md);
+	border-radius: 50%;
+	background: #e5484d;
+	color: #fff;
+	font-size: 9px;
+	line-height: 1;
+	font-weight: 700;
+	display: grid;
+	place-items: center;
+}
+.vib-avatar--lg {
+	width: var(--h-compact);
+	height: var(--h-compact);
+	font-size: var(--fs-caption);
+}
+.vib-avatar--empty {
+	background: transparent;
+	border: 1.5px dashed #c7c7cc;
+	box-sizing: border-box;
+}
+.vib-link-handle {
+	position: absolute;
+	right: calc(-1 * var(--sp-2));
+	top: 50%;
+	width: var(--icon-md);
+	height: var(--icon-md);
+	margin-top: calc(-1 * var(--sp-2));
+	border-radius: 50%;
+	background: #fff;
+	border: 2px solid var(--vib-blue);
+	box-sizing: border-box;
+	cursor: crosshair;
+	opacity: 0;
+	pointer-events: all;
+	z-index: 2;
+}
+.vib-card:hover > .vib-link-handle,
+.vib-card[data-highlight='source'] > .vib-link-handle {
+	opacity: 1;
+}
+.vib-drag-line {
+	position: fixed;
+	inset: 0;
+	pointer-events: none;
+	z-index: 10000;
+}
+.vib-drag-line line {
+	stroke: var(--vib-blue);
+	stroke-width: 2;
+	stroke-dasharray: 6 4;
+}
+.vib-drag-line circle {
+	fill: var(--vib-blue);
+}
+
+/* ---------- milestone frame ---------- */
+.vib-ms {
+	position: relative;
+	box-sizing: border-box;
+	border-radius: var(--r-lg);
+	background: rgba(0, 0, 0, 0.042);
+	/* thin dashed line at close zoom; still about one screen pixel when zoomed out, so the frame reads as a region */
+	border: max(1.5px, calc(1px / var(--tl-zoom, 1))) dashed #c3c3c8;
+	font-family: var(--vib-font);
+}
+/* The heading sits on the top band of the frame. At low zoom it keeps a minimum size on screen:
+   it grows in page units (upward, from its bottom line) and wraps in the free width beside the frame. */
+.vib-ms__head {
+	position: absolute;
+	left: var(--frame-inset);
+	pointer-events: none;
+	font-weight: var(--fw-semibold);
+	/* font-size is set per frame (shapes.tsx): 15 page units (title-3), and 12.5-15 px on screen when zoomed out */
+	line-height: 1.2;
+	color: var(--vib-text);
+	white-space: normal;
+	overflow-wrap: normal;
+}
+.vib-ms__title {
+	background: rgba(242, 242, 243, 0.85);
+	box-decoration-break: clone;
+	-webkit-box-decoration-break: clone;
+	border-radius: 0.2em;
+	padding: 0 0.15em;
+	margin-left: -0.15em;
+}
+/* The footer keeps a legible size down to about 30% zoom, inside the footer band (FRAME_PAD_BOTTOM 64):
+   on the frame inset on the left and at the bottom. */
+.vib-ms__progress {
+	position: absolute;
+	left: var(--frame-inset);
+	bottom: var(--frame-inset);
+	display: flex;
+	align-items: center;
+	gap: 0.5em;
+	font-size: min(32px, max(14px, calc(10px / var(--tl-zoom, 1))));
+	font-weight: var(--fw-medium);
+	line-height: 1;
+	white-space: nowrap;
+	color: var(--vib-text-2);
+}
+.vib-ms__rest {
+	color: var(--vib-muted);
+	white-space: pre;
+}
+.vib-ms__progress svg {
+	width: 1.07em;
+	height: 1.07em;
+	flex: none;
+}
+/* Collapse chevron after the heading text: it scales with the heading (em), so it keeps its place at any zoom. */
+.vib-ms__toggle {
+	display: inline-grid;
+	place-items: center;
+	width: 1.4em;
+	height: 1.4em;
+	margin-left: 0.2em;
+	padding: 0;
+	vertical-align: -0.3em;
+	border: none;
+	border-radius: 0.25em;
+	background: transparent;
+	color: var(--vib-muted-2);
+	cursor: pointer;
+	pointer-events: all;
+}
+.vib-ms__toggle:hover {
+	background: rgba(0, 0, 0, 0.07);
+	color: var(--vib-text);
+}
+.vib-ms__toggle svg {
+	width: 0.9em;
+	height: 0.9em;
+}
+
+/* ---------- collapsed milestone (chip) ---------- */
+/* The frame shape is the chip box (CARD_W x CHIP_H, layout constants): no frame fill, no heading band. */
+.vib-ms--chip {
+	background: none;
+	border: none;
+}
+/* A white card: the radius, border, shadow and 12 inset of a ticket card. Line 1 the milestone name,
+   line 2 the progress ring and the footer text of the frame. */
+.vib-mschip {
+	box-sizing: border-box;
+	width: 100%;
+	height: 100%;
+	display: flex;
+	flex-direction: column;
+	justify-content: space-between;
+	padding: var(--card-pad);
+	border-radius: var(--r-md);
+	background: #ffffff;
+	border: 1px solid rgba(0, 0, 0, 0.12);
+	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 3px 10px rgba(0, 0, 0, 0.05);
+	font-family: var(--vib-font);
+	pointer-events: all;
+	user-select: none;
+	cursor: default;
+}
+.vib-mschip[data-highlight='source'] {
+	box-shadow: 0 0 0 max(2px, calc(2.4px / var(--tl-zoom, 1))) var(--vib-blue), 0 4px 14px rgba(47, 111, 237, 0.22);
+}
+.vib-mschip[data-highlight='linked'] {
+	box-shadow: 0 0 0 max(2px, calc(1.8px / var(--tl-zoom, 1))) #1d1d1f, 0 2px 8px rgba(0, 0, 0, 0.12);
+}
+.vib-mschip__head {
+	display: flex;
+	align-items: center;
+	gap: var(--sp-2);
+	height: var(--lh-title3);
+}
+.vib-mschip__title {
+	flex: 1;
+	min-width: 0;
+	font-weight: var(--fw-semibold);
+	font-size: var(--fs-title3);
+	line-height: var(--lh-title3);
+	letter-spacing: -0.005em;
+	color: var(--vib-text);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+/* the 24 control on the 20 title line, its chevron on the card inset (as on a parent card) */
+.vib-mschip__toggle {
+	margin: calc(-1 * var(--sp-half)) calc(-1 * var(--sp-1)) calc(-1 * var(--sp-half)) 0;
+}
+.vib-mschip__toggle svg {
+	width: var(--icon-md);
+	height: var(--icon-md);
+}
+.vib-mschip__foot {
+	display: flex;
+	align-items: center;
+	gap: var(--sp-2);
+	height: var(--icon-md);
+	font-size: var(--fs-small);
+	line-height: var(--lh-small);
+	font-weight: var(--fw-medium);
+	color: var(--vib-text-2);
+	white-space: nowrap;
+}
+.vib-mschip__foot svg {
+	width: var(--icon-sm);
+	height: var(--icon-sm);
+	flex: none;
+}
+
+/* ---------- dependency lines ---------- */
+.vib-edge {
+	/* darker and about one screen pixel wide when zoomed out, so the lines stay a visible, calm net */
+	stroke: color-mix(in srgb, #5f626a calc(clamp(0, (0.5 - var(--tl-zoom, 1)) * 3, 1) * 100%), var(--vib-edge));
+	stroke-width: max(1.6px, calc(1px / var(--tl-zoom, 1)));
+	stroke-linecap: round;
+	stroke-linejoin: round;
+	pointer-events: visibleStroke;
+	transition: stroke 0.12s, opacity 0.12s;
+}
+.vib-edge--on {
+	stroke: #1d1d1f;
+	stroke-width: max(2.6px, calc(2.2px / var(--tl-zoom, 1)));
+}
+.vib-edge--dim {
+	stroke: #c5cfdc;
+	stroke-width: max(1.2px, calc(0.7px / var(--tl-zoom, 1)));
+	opacity: 0.55;
+}
+.vib-edge--selected {
+	stroke: var(--vib-blue);
+	stroke-width: max(3px, calc(2.2px / var(--tl-zoom, 1)));
+	opacity: 1;
+}
+
+/* ---------- rails ---------- */
+/* Every block in a rail puts its text on the 16 inset. A block with a hover background (a list row) starts
+   at 8 and pads 8; a block without one pads 16. */
+.vib-rail {
+	background: var(--vib-rail-bg);
+	overflow: hidden;
+	display: flex;
+	flex-direction: column;
+	font-size: var(--fs-body);
+	line-height: var(--lh-body);
+	min-height: 0;
+}
+.vib-rail--left {
+	border-right: 1px solid var(--vib-line);
+	padding: var(--sp-4) calc(var(--rail-inset) - var(--row-pad));
+	gap: var(--sp-6);
+	background: #fafafa;
+}
+.vib-rail--right {
+	border-left: 1px solid var(--vib-line);
+}
+.vib-brand {
+	display: flex;
+	align-items: center;
+	gap: var(--sp-1);
+	font-weight: 700;
+	font-size: var(--fs-title2);
+	line-height: var(--lh-title2);
+	letter-spacing: -0.02em;
+	padding: 0 var(--row-pad) var(--sp-4);
+	border-bottom: 1px solid var(--vib-line);
+}
+.vib-brand__mark {
+	width: var(--icon-md);
+	height: var(--icon-md);
+	border-radius: var(--r-sm);
+	background: var(--vib-text);
+	margin-right: var(--sp-half);
+}
+/* second word of the name: italic serif (system fonts only, no download) */
+.vib-brand__serif {
+	font-family: 'Iowan Old Style', 'Palatino', 'Book Antiqua', Georgia, 'Times New Roman', serif;
+	font-style: italic;
+	font-weight: 500;
+	font-size: 22px;
+	line-height: var(--lh-title2);
+	letter-spacing: 0;
+}
+/* section label (both rails): small, medium weight, muted; 4 to its content */
+.vib-h3 {
+	margin: 0 var(--row-pad) var(--sp-1);
+	font-size: var(--fs-small);
+	line-height: var(--lh-small);
+	font-weight: var(--fw-medium);
+	color: var(--vib-muted-2);
+	letter-spacing: 0.01em;
+}
+.vib-h3--fold {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	width: calc(100% - 2 * var(--row-pad));
+	border: none;
+	background: transparent;
+	padding: 0;
+	cursor: pointer;
+	text-align: left;
+	font-family: inherit;
+}
+.vib-h3--fold svg {
+	transition: transform 0.12s;
+}
+.vib-h3--fold svg.is-folded {
+	transform: rotate(-90deg);
+}
+.vib-h4 {
+	margin: 0 0 var(--sp-1);
+	font-size: var(--fs-small);
+	line-height: var(--lh-small);
+	font-weight: var(--fw-medium);
+	color: var(--vib-muted-2);
+	letter-spacing: 0.01em;
+}
+/* list rows: 28 high, 8 padding, no gap between rows */
+.vib-list {
+	display: flex;
+	flex-direction: column;
+}
+.vib-list__item {
+	box-sizing: border-box;
+	display: flex;
+	align-items: center;
+	gap: var(--sp-2);
+	min-height: var(--h-control);
+	padding: 0 var(--row-pad);
+	border-radius: var(--r-md);
+	border: none;
+	background: transparent;
+	text-align: left;
+	color: inherit;
+	text-decoration: none;
+	cursor: pointer;
+	font-size: var(--fs-body);
+	line-height: var(--lh-body);
+}
+.vib-list__item:hover {
+	background: var(--vib-fill);
+}
+.vib-list__item.is-active {
+	background: var(--vib-fill-2);
+	font-weight: var(--fw-semibold);
+}
+.vib-list__item .vib-muted {
+	font-size: var(--fs-small);
+	font-weight: var(--fw-medium);
+}
+.vib-ellipsis {
+	flex: 1;
+	min-width: 0;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.vib-muted {
+	color: var(--vib-muted);
+}
+.vib-pad {
+	display: flex;
+	align-items: center;
+	min-height: var(--h-control);
+	padding: 0 var(--row-pad);
+	font-size: var(--fs-body);
+}
+.vib-grow {
+	flex: 1;
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+}
+.vib-tree {
+	overflow: auto;
+	flex: 1;
+	min-height: 0;
+}
+/* tree: milestone rows 28 (caret on the 16 inset), ticket rows 24, one level = 16 of indent */
+.vib-tree__msrow {
+	box-sizing: border-box;
+	display: flex;
+	width: 100%;
+	align-items: center;
+	gap: var(--sp-2);
+	height: var(--h-control);
+	padding: 0 var(--row-pad);
+	border: none;
+	background: transparent;
+	font-weight: var(--fw-semibold);
+	font-size: var(--fs-body);
+	line-height: var(--lh-body);
+	cursor: pointer;
+	text-align: left;
+	border-radius: var(--r-md);
+}
+.vib-tree__msrow .vib-muted {
+	font-size: var(--fs-small);
+	font-weight: var(--fw-medium);
+}
+.vib-tree__msrow:hover,
+.vib-tree__ticket:hover,
+.vib-row:hover,
+.vib-ref:hover {
+	background: var(--vib-fill);
+}
+.vib-tree__ticket {
+	box-sizing: border-box;
+	display: flex;
+	width: 100%;
+	align-items: center;
+	gap: var(--sp-2);
+	height: var(--h-compact);
+	/* padding-left is set per depth (LeftRail.tsx): row pad + depth x tree step */
+	padding: 0 var(--row-pad);
+	border: none;
+	background: transparent;
+	font-size: var(--fs-small);
+	line-height: var(--lh-small);
+	color: var(--vib-text-2);
+	cursor: pointer;
+	text-align: left;
+	border-radius: var(--r-md);
+}
+.vib-caret {
+	width: 0;
+	height: 0;
+	border-left: var(--sp-1) solid #8a8a8e;
+	border-top: var(--sp-1) solid transparent;
+	border-bottom: var(--sp-1) solid transparent;
+	transition: transform 0.1s;
+	flex: none;
+}
+.vib-caret.is-open {
+	transform: rotate(90deg);
+}
+.vib-ring {
+	flex: none;
+	width: var(--sp-2);
+	height: var(--sp-2);
+	border-radius: 50%;
+	border: 2px solid #46a758;
+}
+
+/* task list */
+.vib-tasks {
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+	height: 100%;
+}
+.vib-tasks__head {
+	padding: var(--sp-4) var(--rail-inset) var(--sp-2);
+	font-weight: var(--fw-semibold);
+	font-size: var(--fs-title3);
+	line-height: var(--lh-title3);
+}
+.vib-chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--sp-1);
+	padding: 0 var(--rail-inset) var(--sp-4);
+	border-bottom: 1px solid var(--vib-line);
+}
+/* chips: 24 high, radius 4 */
+.vib-chip {
+	box-sizing: border-box;
+	display: inline-flex;
+	align-items: center;
+	gap: var(--sp-1);
+	height: var(--h-compact);
+	padding: 0 var(--sp-2);
+	border-radius: var(--r-sm);
+	background: #f1f1f3;
+	font-size: var(--fs-small);
+	line-height: var(--lh-small);
+}
+.vib-tasks__list {
+	overflow: auto;
+	padding: var(--sp-4) calc(var(--rail-inset) - var(--row-pad));
+	flex: 1;
+	min-height: 0;
+}
+.vib-tasks__group + .vib-tasks__group {
+	margin-top: var(--sp-6);
+}
+.vib-h4--group {
+	display: flex;
+	align-items: center;
+	gap: var(--sp-2);
+	padding: 0 var(--row-pad);
+	font-size: var(--fs-body);
+	line-height: var(--lh-body);
+	font-weight: var(--fw-semibold);
+	color: var(--vib-text);
+}
+.vib-count {
+	font-weight: var(--fw-medium);
+	font-size: var(--fs-caption);
+	line-height: var(--lh-caption);
+	color: var(--vib-muted-2);
+	background: #f1f1f3;
+	border-radius: var(--r-sm);
+	padding: var(--sp-half) var(--sp-1);
+}
+.vib-row,
+.vib-ref {
+	display: flex;
+	width: 100%;
+	align-items: center;
+	gap: var(--sp-2);
+	min-height: var(--h-control);
+	padding: 0 var(--row-pad);
+	border: none;
+	background: transparent;
+	text-align: left;
+	cursor: pointer;
+	border-radius: var(--r-md);
+	font-size: var(--fs-body);
+	line-height: var(--lh-body);
+	box-sizing: border-box;
+}
+.vib-row__id {
+	flex: none;
+	color: var(--vib-muted);
+	font-size: var(--fs-small);
+	line-height: var(--lh-small);
+	font-variant-numeric: tabular-nums;
+}
+
+/* ticket panel */
+.vib-panel {
+	display: flex;
+	flex-direction: column;
+	height: 100%;
+	min-height: 0;
+}
+.vib-panel__banner {
+	height: 96px;
+	flex: none;
+	background: linear-gradient(135deg, var(--stripe) 0%, var(--wash) 100%);
+	opacity: 0.85;
+}
+.vib-panel__scroll {
+	flex: 1;
+	overflow: auto;
+	padding: var(--sp-4) var(--rail-inset) var(--sp-6);
+	min-height: 0;
+}
+/* the head group (title, meta, icons, labels): 8-12 inside, 16 to the description */
+.vib-panel__title {
+	margin: 0 0 var(--sp-2);
+	font-size: var(--fs-title2);
+	line-height: var(--lh-title2);
+	font-weight: var(--fw-semibold);
+}
+.vib-panel__meta {
+	display: flex;
+	align-items: center;
+	gap: var(--sp-2);
+	min-height: var(--h-control);
+	font-size: var(--fs-body);
+	line-height: var(--lh-body);
+	margin-bottom: var(--sp-3);
+}
+.vib-panel__id {
+	font-weight: var(--fw-medium);
+}
+.vib-iconrow {
+	display: flex;
+	gap: var(--sp-2);
+	margin-bottom: var(--sp-3);
+}
+.vib-iconbtn {
+	box-sizing: border-box;
+	width: var(--h-control);
+	height: var(--h-control);
+	padding: 0;
+	border-radius: 50%;
+	border: 1px solid var(--vib-line);
+	background: #fff;
+	display: grid;
+	place-items: center;
+	cursor: pointer;
+	color: var(--vib-text-2);
+}
+.vib-iconbtn:hover {
+	background: var(--vib-fill);
+}
+.vib-status {
+	position: relative;
+}
+.vib-status__btn {
+	box-sizing: border-box;
+	display: inline-flex;
+	align-items: center;
+	gap: var(--sp-2);
+	height: var(--h-control);
+	padding: 0 var(--sp-3);
+	border: 1px solid var(--vib-line);
+	border-radius: var(--r-md);
+	background: #fff;
+	cursor: pointer;
+	font-size: var(--fs-body);
+	line-height: var(--lh-body);
+}
+/* menu: radius 12 with 4 padding, so its rows take 12 - 4 = 8 */
+.vib-status__menu {
+	position: absolute;
+	right: 0;
+	top: calc(100% + var(--sp-1));
+	z-index: 20;
+	background: #fff;
+	border: 1px solid var(--vib-line);
+	border-radius: var(--r-lg);
+	box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+	padding: var(--sp-1);
+	min-width: 168px;
+}
+.vib-status__opt {
+	display: flex;
+	width: 100%;
+	align-items: center;
+	gap: var(--sp-2);
+	height: var(--h-control);
+	padding: 0 var(--row-pad);
+	border: none;
+	background: transparent;
+	border-radius: var(--r-md);
+	cursor: pointer;
+	text-align: left;
+	font-size: var(--fs-body);
+	line-height: var(--lh-body);
+}
+.vib-status__opt:hover,
+.vib-status__opt.is-current {
+	background: var(--vib-fill);
+}
+.vib-labels {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--sp-1);
+	margin-bottom: var(--sp-3);
+}
+.vib-label {
+	box-sizing: border-box;
+	display: inline-flex;
+	align-items: center;
+	gap: var(--sp-1);
+	height: var(--h-compact);
+	padding: 0 var(--sp-2);
+	border-radius: var(--r-sm);
+	background: #f4f4f5;
+	font-size: var(--fs-small);
+	line-height: var(--lh-small);
+}
+.vib-prose {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	font-size: var(--fs-body);
+	line-height: var(--lh-body);
+}
+.vib-desc {
+	margin-top: var(--sp-4);
+	padding: var(--sp-4) 0;
+	border-top: 1px solid var(--vib-line);
+	border-bottom: 1px solid var(--vib-line);
+	margin-bottom: var(--sp-6);
+	font-size: var(--fs-body);
+	line-height: var(--lh-body);
+	overflow-wrap: anywhere;
+}
+.vib-section + .vib-section {
+	margin-top: var(--sp-6);
+}
+/* rows in the panel: the hover background starts at 8, the text stays on the 16 inset */
+.vib-refs {
+	margin: 0 calc(-1 * var(--row-pad));
+}
+.vib-refs > .vib-muted {
+	display: flex;
+	align-items: center;
+	min-height: var(--h-control);
+	padding: 0 var(--row-pad);
+}
+/* Activity: comments and close reason written by agents */
+.vib-activity {
+	display: flex;
+	flex-direction: column;
+	gap: var(--sp-3);
+	font-size: var(--fs-body);
+	line-height: var(--lh-body);
+	overflow-wrap: anywhere;
+}
+.vib-comment__head {
+	display: flex;
+	align-items: baseline;
+	gap: var(--sp-2);
+	font-size: var(--fs-small);
+	line-height: var(--lh-small);
+}
+.vib-comment__author {
+	font-weight: var(--fw-medium);
+	color: var(--vib-text-2);
+}
+.vib-comment__text {
+	margin-top: var(--sp-1);
+	white-space: pre-wrap;
+}
+.vib-panel__foot {
+	flex: none;
+	padding: var(--sp-4) var(--rail-inset);
+	border-top: 1px solid var(--vib-line);
+}
+.vib-btn {
+	box-sizing: border-box;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: var(--sp-2);
+	height: var(--h-control);
+	border: 1px solid var(--vib-line);
+	background: #fff;
+	border-radius: var(--r-md);
+	padding: 0 var(--sp-3);
+	cursor: pointer;
+	font-size: var(--fs-body);
+	line-height: var(--lh-body);
+	font-weight: var(--fw-medium);
+}
+.vib-btn:hover {
+	background: #f6f6f7;
+}
+.vib-btn--wide {
+	width: 100%;
+}
+.vib-panel__foot .vib-btn {
+	display: flex;
+	height: var(--h-primary);
+	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+
+/* context dialog */
+.vib-dialog-backdrop {
+	position: fixed;
+	inset: 0;
+	z-index: 1000;
+	background: rgba(0, 0, 0, 0.25);
+	display: grid;
+	place-items: center;
+}
+.vib-dialog {
+	width: min(720px, calc(100vw - 2 * var(--sp-6)));
+	max-height: calc(100vh - 4 * var(--sp-6));
+	display: flex;
+	flex-direction: column;
+	background: #fff;
+	border-radius: var(--r-lg);
+	box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25);
+}
+.vib-dialog__head {
+	display: flex;
+	align-items: center;
+	gap: var(--sp-3);
+	padding: var(--sp-4) var(--sp-6);
+	border-bottom: 1px solid var(--vib-line);
+}
+.vib-dialog__head h2 {
+	flex: 1;
+	margin: 0;
+	font-size: var(--fs-title2);
+	line-height: var(--lh-title2);
+	font-weight: var(--fw-semibold);
+}
+.vib-dialog__body {
+	padding: var(--sp-4) var(--sp-6) var(--sp-6);
+	overflow: auto;
+}
+
+/* Map zoom (below 30%, C7 allows simple cards below 50%): the card text fades out, so a card reads as
+   a clean block of its status colors (stripe, wash, child status bars). */
+.vib-card__head,
+.vib-card__foot {
+	opacity: clamp(0, calc((var(--tl-zoom, 1) - 0.17) * 25), 1);
+}
+/* Below about 33% zoom the card turns into a block of its status color with a crisp edge of one
+   screen pixel, so the map shows the status of each card (C7 allows simple cards below 50%). */
+.vib-card::after {
+	content: '';
+	position: absolute;
+	inset: -1px;
+	border-radius: inherit;
+	pointer-events: none;
+	box-sizing: border-box;
+	background: color-mix(in srgb, var(--stripe) 42%, transparent);
+	border: calc(1px / var(--tl-zoom, 1)) solid color-mix(in srgb, var(--stripe) 80%, #3a3a3c);
+	opacity: clamp(0, calc((0.33 - var(--tl-zoom, 1)) * 6), 1);
+}
+
+/* markdown: body 13/18, 8 between blocks, 16 above a heading */
+.vib-md > :first-child { margin-top: 0; }
+.vib-md > :last-child { margin-bottom: 0; }
+.vib-md p { margin: 0 0 var(--sp-2); }
+.vib-md h3, .vib-md h4, .vib-md h5, .vib-md h6 { margin: var(--sp-4) 0 var(--sp-1); font-size: var(--fs-body); line-height: var(--lh-body); font-weight: var(--fw-semibold); }
+.vib-md h3 { font-size: var(--fs-title3); line-height: var(--lh-title3); }
+.vib-md ul, .vib-md ol { margin: 0 0 var(--sp-2); padding-left: var(--sp-6); }
+.vib-md li { margin: 0 0 var(--sp-1); }
+.vib-md code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: var(--fs-small); background: #f1f1f3; border-radius: var(--r-sm); padding: 0 var(--sp-1); }
+.vib-md pre { margin: 0 0 var(--sp-2); padding: var(--sp-2) var(--sp-3); background: #f6f6f7; border: 1px solid var(--vib-line); border-radius: var(--r-md); overflow: auto; }
+.vib-md pre code { background: none; padding: 0; font-size: var(--fs-small); line-height: var(--lh-small); }
+.vib-md a { color: var(--vib-blue); text-decoration: underline; text-underline-offset: 2px; }
+.vib-md blockquote { margin: 0 0 var(--sp-2); padding-left: var(--sp-3); border-left: 2px solid #e0e0e3; color: #555; }
+.vib-md hr { border: none; border-top: 1px solid var(--vib-line); margin: var(--sp-4) 0; }
+.vib-md strong { font-weight: var(--fw-semibold); }

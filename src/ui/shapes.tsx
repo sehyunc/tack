@@ -17,7 +17,7 @@ import {
 	useValue,
 } from 'tldraw'
 import { STATUS_NAMES, Status, milestoneProgress, progressText } from '../shared/model'
-import { boardAtom, childrenMap, chipKey, highlight, hoveredChipAtom, layoutAtom, openAtom, postOp, showToast, ticketsById } from './state'
+import { boardAtom, childrenMap, chipKey, getCardTap, highlight, hoveredChipAtom, layoutAtom, openAtom, postOp, readOnlyAtom, showToast, ticketsById } from './state'
 import { FRAME_GAP_Y, FRAME_PAD_TOP, HEAD_BAND } from '../layout/layout'
 import { setCollapsed, toggleParent } from './actions'
 
@@ -115,6 +115,7 @@ function CardView({ shape }: { shape: CardShape }) {
 	const isOpen = useValue('open', () => openAtom.get().has(tid), [tid])
 	const hl = useValue('hl', () => highlight(editor).get().cards.get(tid) ?? 'none', [editor, tid])
 	const selected = useValue('sel', () => editor.getSelectedShapeIds().includes(shape.id), [editor, shape.id])
+	const readOnly = useValue('readOnly', () => readOnlyAtom.get(), [])
 	if (!t) return null
 	const isParent = kids.length > 0
 	const c = STATUS_COLOR[t.status]
@@ -132,6 +133,7 @@ function CardView({ shape }: { shape: CardShape }) {
 		<div
 			{...attrs}
 			className={`vib-card${t.parent ? ' vib-card--child' : ''}${isParent ? ' vib-card--parent' : ''}`}
+			onPointerDown={readOnly ? (e) => watchTap(e, tid) : undefined}
 			style={{
 				width: shape.props.w,
 				height: shape.props.h,
@@ -190,9 +192,58 @@ function CardView({ shape }: { shape: CardShape }) {
 				)}
 			</div>
 			{isParent && isOpen && <div className="vib-card__well" />}
-			<LinkHandle tid={tid} />
+			{!readOnly && <LinkHandle tid={tid} />}
 		</div>
 	)
+}
+
+/**
+ * Phone layout: a tap on a card (no move, short press, one finger) opens the ticket. The canvas keeps the
+ * pointer for pan and pinch, so the end of the tap is read on the window.
+ */
+/** Pointers that are down now, on the whole page (a tap while another finger pans or pinches is no tap). */
+const downPointers = new Set<number>()
+if (typeof window !== 'undefined') {
+	window.addEventListener('pointerdown', (e) => downPointers.add(e.pointerId), true)
+	for (const t of ['pointerup', 'pointercancel'] as const) window.addEventListener(t, (e) => downPointers.delete(e.pointerId), true)
+}
+
+function watchTap(e: React.PointerEvent, tid: string) {
+	const onTap = getCardTap()
+	if (!onTap || !e.isPrimary || [...downPointers].some((p) => p !== e.pointerId)) return
+	const x0 = e.clientX
+	const y0 = e.clientY
+	const t0 = performance.now()
+	const id = e.pointerId
+	let cancelled = false
+	const cancel = () => {
+		cancelled = true
+	}
+	const down = (ev: PointerEvent) => {
+		if (ev.pointerId !== id) cancel()
+	}
+	const move = (ev: PointerEvent) => {
+		if (ev.pointerId === id && Math.hypot(ev.clientX - x0, ev.clientY - y0) > 10) cancel()
+	}
+	const done = () => {
+		window.removeEventListener('pointerdown', down, true)
+		window.removeEventListener('pointermove', move, true)
+		window.removeEventListener('pointerup', up, true)
+		window.removeEventListener('pointercancel', abort, true)
+	}
+	const up = (ev: PointerEvent) => {
+		if (ev.pointerId !== id) return
+		done()
+		if (!cancelled && performance.now() - t0 < 600) onTap(tid)
+	}
+	const abort = (ev: PointerEvent) => {
+		if (ev.pointerId !== id) return
+		done()
+	}
+	window.addEventListener('pointerdown', down, true)
+	window.addEventListener('pointermove', move, true)
+	window.addEventListener('pointerup', up, true)
+	window.addEventListener('pointercancel', abort, true)
 }
 
 /** Drag from this handle to another card: "this card blocks that card" (B6). */

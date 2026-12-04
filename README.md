@@ -13,6 +13,7 @@ Tickets are cards on a canvas. Each card is to the right of the tickets that blo
 - Has parent tickets that open and close to show their child tickets.
 - Highlights the lines and the linked cards of the card under the pointer.
 - Shows the detail of a ticket in a side panel, with "Copy as prompt".
+- Has a phone layout below a width of 768 px: "Now" (work in progress, your decisions, next work, last results), "Activity" (the changes, newest first) and a read-only board.
 - Serves the same data to agents through MCP: `ready`, `claim`, `comment`, `close` and 23 more tools.
 
 The agent is the primary writer. On the page, a human can change a ticket status and add or remove a blocker line. All other changes go through MCP.
@@ -80,7 +81,7 @@ The loop follows the model of [beads](https://github.com/gastownhall/beads).
 
 ## Data
 
-Each board is one JSON file in `BOARD_DATA_DIR`. There is no database. To make a backup, copy the folder.
+Each board is one JSON file in `BOARD_DATA_DIR`, with a change log beside it (`<board>.events.jsonl`). There is no database. To make a backup, copy the folder.
 
 ## Security
 
@@ -92,6 +93,7 @@ Each board is one JSON file in `BOARD_DATA_DIR`. There is no database. To make a
 npm run check:layout
 npm run test:collapse
 npm run test:agent
+npm run test:mobile
 ```
 
 `npm run test:mcp` and `npm run smoke` need a server that runs on test data. The first lines of `scripts/mcp-test.mjs` and `scripts/smoke.mjs` give the commands. `smoke` needs Google Chrome.

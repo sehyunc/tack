@@ -147,14 +147,21 @@ const server = http.createServer(async (req, res) => {
 		if (p === '/healthz') return sendJson(res, 200, { ok: true })
 		if (p === '/mcp') return await handleMcp(req, res)
 		if (p === '/api/boards' && req.method === 'GET') return sendJson(res, 200, store.listBoards())
-		const m = /^\/api\/boards\/([a-z0-9-]+)(\/events|\/op)?$/.exec(p)
+		const m = /^\/api\/boards\/([a-z0-9-]+)(\/events|\/op|\/activity)?$/.exec(p)
 		if (m) {
 			const [, boardId, sub] = m
 			if (!sub && req.method === 'GET') return sendJson(res, 200, store.board(boardId))
 			if (sub === '/events' && req.method === 'GET') return handleEvents(req, res, boardId)
+			if (sub === '/activity' && req.method === 'GET') {
+				// limit: default 300; 0 = all; a whole number or the request is refused.
+				const q = url.searchParams.get('limit')
+				const limit = q === null || q === '' ? 300 : Number(q)
+				if (!Number.isInteger(limit) || limit < 0) throw new StoreError('limit must be a whole number, 0 or more (0 = all)')
+				return sendJson(res, 200, { events: store.activity(boardId, limit === 0 ? Infinity : limit) })
+			}
 			if (sub === '/op' && req.method === 'POST') {
 				const op = (await readBody(req)) as Parameters<typeof pageOp>[1]
-				return sendJson(res, 200, pageOp(boardId, op))
+				return sendJson(res, 200, store.runAs('page', () => pageOp(boardId, op)))
 			}
 		}
 		if (p.startsWith('/api/')) return sendJson(res, 404, { error: 'not found' })

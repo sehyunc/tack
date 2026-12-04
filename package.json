@@ -14,7 +14,8 @@
     "check:layout": "node scripts/check-layout.mjs scripts/fixtures/demo.json scripts/fixtures/with-children.json",
     "test:mcp": "node scripts/mcp-test.mjs",
     "test:agent": "node scripts/agent-tools.test.mjs",
-    "test:collapse": "node scripts/collapse.test.mjs"
+    "test:collapse": "node scripts/collapse.test.mjs",
+    "test:mobile": "node scripts/mobile.test.mjs"
   },
   "dependencies": {
     "@fontsource/inter": "5.3.0",

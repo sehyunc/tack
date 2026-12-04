@@ -167,3 +167,22 @@ export function ticketPrompt(board: Board, id: string): string {
 	lines.push('')
 	return lines.join('\n')
 }
+
+/** Ready = open for work (backlog or ready), not blocked, and not a parent with open children. */
+export function isReady(b: Board, t: Ticket): boolean {
+	if (t.status !== 'backlog' && t.status !== 'ready') return false
+	if (b.tickets.some((c) => c.parent === t.id && c.status !== 'done')) return false
+	return blockedBy(b, t).length === 0
+}
+
+export const PRIORITY_RANK: Record<Priority, number> = { urgent: 0, high: 1, medium: 2, low: 3, none: 4 }
+
+/** Status ready before backlog, then milestone order, then priority (urgent first), then id. */
+export function workOrder(b: Board) {
+	const ms = new Map(b.milestones.map((m, i) => [m.id, i]))
+	return (x: Ticket, y: Ticket) =>
+		(x.status === 'ready' ? 0 : 1) - (y.status === 'ready' ? 0 : 1) ||
+		(ms.get(x.milestone) ?? 0) - (ms.get(y.milestone) ?? 0) ||
+		PRIORITY_RANK[x.priority] - PRIORITY_RANK[y.priority] ||
+		compareIds(x.id, y.id)
+}

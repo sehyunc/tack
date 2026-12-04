@@ -35,6 +35,16 @@ export const chipKey = (mid: string) => `ms:${mid}`
 export const toastAtom = atom<{ text: string; kind: 'error' | 'info'; n: number } | null>('toast', null)
 export const contextOpenAtom = atom<string | null>('contextOpen', null)
 
+/** Phone layout: the canvas is read-only (no blocker drag, no line delete) and a tap on a card calls this. */
+export const readOnlyAtom = atom('readOnly', false)
+let cardTap: ((tid: string) => void) | null = null
+export function setCardTap(fn: ((tid: string) => void) | null) {
+	cardTap = fn
+}
+export function getCardTap() {
+	return cardTap
+}
+
 const editorAtom = atom<Editor | null>('editor', null)
 export function setEditor(e: Editor | null) {
 	editorAtom.set(e)

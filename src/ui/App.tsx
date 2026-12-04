@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
 import {
 	DefaultToolbar,
 	Editor,
@@ -15,6 +15,7 @@ import { applyLayout, fitFrames, installGuards, settle, vibApi } from './actions
 import { boardAtom, collapsedAtom, contextOpenAtom, getEditor, loadCollapsed, pointerInCanvasAtom, setEditor, toastAtom } from './state'
 import { LeftRail } from './LeftRail'
 import { RightRail } from './RightRail'
+import { PhoneApp, lastBoard, saveLastBoard } from './phone/PhoneApp'
 
 const shapeUtils = [CardShapeUtil, MilestoneShapeUtil, EdgeShapeUtil]
 const assetUrls = getAssetUrlsByImport()
@@ -28,6 +29,27 @@ function Toolbar() {
 			<HandToolbarItem />
 		</DefaultToolbar>
 	)
+}
+
+/** Phone layout: no tool bar (one finger pans, two fingers zoom). */
+const phoneComponents: TLComponents = {
+	Toolbar: null,
+	MainMenu: null,
+	PageMenu: null,
+	StylePanel: null,
+	ActionsMenu: null,
+	QuickActions: null,
+	HelpMenu: null,
+	DebugMenu: null,
+	DebugPanel: null,
+	SharePanel: null,
+	ContextMenu: null,
+	KeyboardShortcutsDialog: null,
+	HelperButtons: null,
+	NavigationPanel: null,
+	ZoomMenu: null,
+	Minimap: null,
+	MenuPanel: null,
 }
 
 const components: TLComponents = {
@@ -54,12 +76,34 @@ declare global {
 window.__vib = vibApi
 
 let fitted = false
-async function fitOnce() {
+async function fitOnce(phone = false) {
 	const editor = getEditor()
-	if (fitted || !editor || !boardAtom.get()) return
+	const b = boardAtom.get()
+	if (fitted || !editor || !b) return
 	fitted = true
 	await settle()
-	fitFrames()
+	// Phone: start at readable cards, on the work in progress (else the first open ticket); desktop: fit the board.
+	const focus = phone
+		? (b.tickets.find((t) => t.status === 'in_progress' || t.status === 'in_review') ??
+			b.tickets.find((t) => t.status === 'needs_human') ??
+			b.tickets.find((t) => t.status !== 'done'))
+		: undefined
+	if (focus) await vibApi.zoomToTicket(focus.id, 0.5)
+	else fitFrames()
+}
+
+/** Phone layout below 768 px viewport width. */
+const PHONE_QUERY = '(max-width: 767.98px)'
+const phoneMql = typeof window !== 'undefined' ? window.matchMedia(PHONE_QUERY) : null
+function subscribePhone(cb: () => void) {
+	phoneMql?.addEventListener('change', cb)
+	return () => phoneMql?.removeEventListener('change', cb)
+}
+export function isPhone() {
+	return phoneMql?.matches ?? false
+}
+function usePhone() {
+	return useSyncExternalStore(subscribePhone, isPhone)
 }
 
 function boardIdFromPath(): string | null {
@@ -69,11 +113,41 @@ function boardIdFromPath(): string | null {
 
 const licenseKey = document.querySelector('meta[name="tldraw-license-key"]')?.getAttribute('content') || undefined
 
-export function App() {
-	const board = useValue('board', () => boardAtom.get(), [])
-	const toast = useValue('toast', () => toastAtom.get(), [])
+/** The tldraw canvas with the board shapes. On the phone it is read-only and starts with the hand tool. */
+export function BoardCanvas({ phone }: { phone: boolean }) {
+	const onMount = (editor: Editor) => {
+		setEditor(editor)
+		installGuards(editor)
+		editor.updateInstanceState({ isGridMode: false })
+		if (phone) editor.setCurrentTool('hand')
+		applyLayout()
+		void fitOnce(phone)
+		return () => {
+			setEditor(null)
+			// A canvas that mounts again (the viewport crossed 768 px) fits again.
+			fitted = false
+		}
+	}
+	return (
+		<Tldraw
+			licenseKey={licenseKey}
+			cameraOptions={cameraOptions}
+			shapeUtils={shapeUtils}
+			components={phone ? phoneComponents : components}
+			assetUrls={assetUrls}
+			onMount={onMount}
+		/>
+	)
+}
 
-	// Load the board and follow live changes (SSE).
+export function App() {
+	const phone = usePhone()
+	useBoardFeed()
+	return phone ? <PhoneApp /> : <DesktopApp />
+}
+
+/** Load the board of the URL and follow live changes (SSE). */
+function useBoardFeed() {
 	useEffect(() => {
 		let es: EventSource | null = null
 		let cancelled = false
@@ -82,10 +156,13 @@ export function App() {
 			if (!id) {
 				const list = (await (await fetch('/api/boards')).json()) as { id: string }[]
 				if (!list.length) return
-				id = list[0].id
-				history.replaceState(null, '', `/b/${id}`)
+				// "/" shows the first board; on the phone, the board of the last visit when it still exists.
+				const last = isPhone() ? lastBoard() : null
+				id = last && list.some((b) => b.id === last) ? last : list[0].id
+				history.replaceState(history.state, '', `/b/${id}${location.hash}`)
 			}
 			if (cancelled) return
+			if (isPhone()) saveLastBoard(id)
 			es = new EventSource(`/api/boards/${id}/events`)
 			let first = true
 			es.addEventListener('board', (ev) => {
@@ -98,7 +175,7 @@ export function App() {
 				}
 				boardAtom.set(b)
 				applyLayout()
-				void fitOnce()
+				void fitOnce(isPhone())
 			})
 		})()
 		return () => {
@@ -106,6 +183,11 @@ export function App() {
 			es?.close()
 		}
 	}, [])
+}
+
+function DesktopApp() {
+	const board = useValue('board', () => boardAtom.get(), [])
+	const toast = useValue('toast', () => toastAtom.get(), [])
 
 	// Escape outside the canvas also clears the selection (B3).
 	useEffect(() => {
@@ -124,15 +206,6 @@ export function App() {
 	useEffect(() => {
 		document.title = board ? `tack · ${board.name}` : 'tack'
 	}, [board?.name])
-
-	const onMount = (editor: Editor) => {
-		setEditor(editor)
-		installGuards(editor)
-		editor.updateInstanceState({ isGridMode: false })
-		applyLayout()
-		void fitOnce()
-		return () => setEditor(null)
-	}
 
 	return (
 		<div className="vib-app">
@@ -170,7 +243,7 @@ export function App() {
 						Copy link
 					</button>
 				</div>
-				<Tldraw licenseKey={licenseKey} cameraOptions={cameraOptions} shapeUtils={shapeUtils} components={components} assetUrls={assetUrls} onMount={onMount} />
+				<BoardCanvas phone={false} />
 				{toast && (
 					<div className={`vib-toast vib-toast--${toast.kind}`} role="status" data-testid="toast">
 						{toast.text}

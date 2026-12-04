@@ -19,9 +19,12 @@ import {
 	childrenOf,
 	compareIds,
 	idNumber,
+	isReady,
+	workOrder,
 	milestoneProgress,
 	statusCounts,
 } from '../src/shared/model'
+import { BoardEvent, EventLog, activity, diffEvents } from './events'
 
 export class StoreError extends Error {}
 
@@ -49,10 +52,15 @@ export interface TicketInput {
 
 export class Store {
 	readonly events = new EventEmitter()
+	/** Append-only event log of each board: `<dir>/<boardId>.events.jsonl`. */
+	readonly log: EventLog
 	private boards = new Map<string, Board>()
+	/** Actor of the writes that have no explicit actor, set by runAs(). */
+	private currentActor: string | undefined
 
 	constructor(readonly dir: string) {
 		this.events.setMaxListeners(0)
+		this.log = new EventLog(dir)
 	}
 
 	load(): void {
@@ -63,6 +71,18 @@ export class Store {
 			if (!BOARD_ID_RE.test(id)) continue
 			const raw = JSON.parse(fs.readFileSync(path.join(this.dir, f), 'utf8')) as Board
 			this.boards.set(id, normalize(raw, id))
+			this.log.load(id)
+		}
+	}
+
+	/** Run fn so that every write in it, without an explicit actor, has this actor. Synchronous only. */
+	runAs<T>(actor: string, fn: () => T): T {
+		const prev = this.currentActor
+		this.currentActor = actor
+		try {
+			return fn()
+		} finally {
+			this.currentActor = prev
 		}
 	}
 
@@ -94,6 +114,11 @@ export class Store {
 
 	ticket(boardId: string, id: string): Ticket {
 		return findTicket(this.board(boardId), id)
+	}
+
+	/** Newest first. Synthesized events for the time before the log, then the logged events. */
+	activity(boardId: string, limit: number): BoardEvent[] {
+		return activity(this.board(boardId), this.log.list(boardId), limit)
 	}
 
 	ticketDetail(boardId: string, id: string) {
@@ -131,6 +156,8 @@ export class Store {
 		if (!name?.trim()) fail('Board name is empty')
 		if (!/^[A-Za-z0-9]+$/.test(prefix ?? '')) fail('Prefix must be letters or digits')
 		const b: Board = { id, name, prefix, next_id: 1, milestones: [], tickets: [], context: [] }
+		// A log left by an earlier board of this id stays; new events continue its line numbers.
+		this.log.load(id)
 		this.boards.set(id, b)
 		this.commit(b)
 		return this.boardSummary(id)
@@ -357,15 +384,19 @@ export class Store {
 			const bl = blockedBy(b, t)
 			if (bl.length) fail(`cannot claim blocked ticket: ${t.id} is blocked by [${bl.join(', ')}] (pass force to override)`)
 		}
-		return this.mutate(boardId, (d) => {
-			const x = findTicket(d, t.id)
-			const ts = now()
-			x.assignee = actor
-			x.status = 'in_progress'
-			if (!x.started_at) x.started_at = ts
-			x.updated_at = ts
-			return x
-		})
+		return this.mutate(
+			boardId,
+			(d) => {
+				const x = findTicket(d, t.id)
+				const ts = now()
+				x.assignee = actor
+				x.status = 'in_progress'
+				if (!x.started_at) x.started_at = ts
+				x.updated_at = ts
+				return x
+			},
+			actor,
+		)
 	}
 
 	unclaim(boardId: string, id: string, actor: string, reason?: string, force = false): Ticket {
@@ -374,15 +405,19 @@ export class Store {
 		if (t.assignee && t.assignee !== actor && !force)
 			fail(`ticket claimed by a different actor: ${t.id} is held by ${t.assignee}; pass force only if their claim is abandoned`)
 		if (t.status === 'done') fail(`${t.id} is done; call reopen to work on it again`)
-		return this.mutate(boardId, (d) => {
-			const x = findTicket(d, t.id)
-			const ts = now()
-			x.assignee = null
-			x.status = 'ready'
-			if (reason?.trim()) addComment(x, actor, `Unclaimed: ${reason.trim()}`, ts)
-			x.updated_at = ts
-			return x
-		})
+		return this.mutate(
+			boardId,
+			(d) => {
+				const x = findTicket(d, t.id)
+				const ts = now()
+				x.assignee = null
+				x.status = 'ready'
+				if (reason?.trim()) addComment(x, actor, `Unclaimed: ${reason.trim()}`, ts)
+				x.updated_at = ts
+				return x
+			},
+			actor,
+		)
 	}
 
 	close(boardId: string, id: string, actor: string, reason?: string, force = false) {
@@ -399,21 +434,25 @@ export class Store {
 			if (t.assignee && t.assignee !== actor) fail(`cannot close ${t.id}: assignee is "${t.assignee}", actor is "${actor}"; pass force to override`)
 		}
 		const before = new Set(b.tickets.filter((x) => isReady(b, x)).map((x) => x.id))
-		return this.mutate(boardId, (d) => {
-			const x = findTicket(d, t.id)
-			const ts = now()
-			x.status = 'done'
-			x.closed_at = ts
-			x.close_reason = why
-			if (!x.assignee) x.assignee = actor
-			addComment(x, actor, `Closed: ${why}`, ts)
-			x.updated_at = ts
-			const unblocked = d.tickets
-				.filter((y) => !before.has(y.id) && isReady(d, y))
-				.sort(workOrder(d))
-				.map((y) => ({ id: y.id, title: y.title, status: y.status, priority: y.priority }))
-			return { closed: x, unblocked }
-		})
+		return this.mutate(
+			boardId,
+			(d) => {
+				const x = findTicket(d, t.id)
+				const ts = now()
+				x.status = 'done'
+				x.closed_at = ts
+				x.close_reason = why
+				if (!x.assignee) x.assignee = actor
+				addComment(x, actor, `Closed: ${why}`, ts)
+				x.updated_at = ts
+				const unblocked = d.tickets
+					.filter((y) => !before.has(y.id) && isReady(d, y))
+					.sort(workOrder(d))
+					.map((y) => ({ id: y.id, title: y.title, status: y.status, priority: y.priority }))
+				return { closed: x, unblocked }
+			},
+			actor,
+		)
 	}
 
 	/** Returns the ticket, or a plain message when the ticket is not done. */
@@ -421,44 +460,56 @@ export class Store {
 		actor = requireActor(actor)
 		const t = this.ticket(boardId, id)
 		if (t.status !== 'done') return `${t.id} is not done (status: ${t.status}); nothing to do`
-		return this.mutate(boardId, (d) => {
-			const x = findTicket(d, t.id)
-			const ts = now()
-			x.status = 'ready'
-			delete x.closed_at
-			delete x.close_reason
-			if (reason?.trim()) addComment(x, actor, `Reopened: ${reason.trim()}`, ts)
-			x.updated_at = ts
-			return x
-		})
+		return this.mutate(
+			boardId,
+			(d) => {
+				const x = findTicket(d, t.id)
+				const ts = now()
+				x.status = 'ready'
+				delete x.closed_at
+				delete x.close_reason
+				if (reason?.trim()) addComment(x, actor, `Reopened: ${reason.trim()}`, ts)
+				x.updated_at = ts
+				return x
+			},
+			actor,
+		)
 	}
 
 	comment(boardId: string, id: string, actor: string, text: string): Comment {
 		actor = requireActor(actor)
 		if (typeof text !== 'string' || !text.trim()) fail('comment text is empty')
 		this.ticket(boardId, id)
-		return this.mutate(boardId, (d) => {
-			const x = findTicket(d, id)
-			const ts = now()
-			x.updated_at = ts
-			return addComment(x, actor, text, ts)
-		})
+		return this.mutate(
+			boardId,
+			(d) => {
+				const x = findTicket(d, id)
+				const ts = now()
+				x.updated_at = ts
+				return addComment(x, actor, text, ts)
+			},
+			actor,
+		)
 	}
 
 	human(boardId: string, id: string, actor: string, question: string): Ticket {
 		actor = requireActor(actor)
 		if (typeof question !== 'string' || !question.trim()) fail('question is empty: say what the human must decide')
 		this.ticket(boardId, id)
-		return this.mutate(boardId, (d) => {
-			const x = findTicket(d, id)
-			const ts = now()
-			x.status = 'needs_human'
-			delete x.closed_at
-			delete x.close_reason
-			addComment(x, actor, `Needs human: ${question.trim()}`, ts)
-			x.updated_at = ts
-			return x
-		})
+		return this.mutate(
+			boardId,
+			(d) => {
+				const x = findTicket(d, id)
+				const ts = now()
+				x.status = 'needs_human'
+				delete x.closed_at
+				delete x.close_reason
+				addComment(x, actor, `Needs human: ${question.trim()}`, ts)
+				x.updated_at = ts
+				return x
+			},
+			actor,
+		)
 	}
 
 	/** Not-done tickets that are blocked, in milestone order, then id. */
@@ -484,15 +535,28 @@ export class Store {
 
 	// ---------- internals ----------
 
-	/** Run a change on a copy, check all rules, then swap in the copy and write the file. */
-	private mutate<T>(boardId: string, fn: (b: Board) => T): T {
+	/**
+	 * Run a change on a copy, check all rules, then swap in the copy and write the file.
+	 * Then append the events of the change to the log. A log failure does not fail the write.
+	 */
+	private mutate<T>(boardId: string, fn: (b: Board) => T, actor?: string): T {
 		const current = this.board(boardId)
 		const draft = structuredClone(current)
 		const result = fn(draft)
 		validate(draft)
 		this.boards.set(boardId, draft)
 		this.commit(draft)
+		this.record(current, draft, actor ?? this.currentActor)
 		return structuredClone(result)
+	}
+
+	private record(before: Board, after: Board, actor: string | undefined) {
+		try {
+			this.log.append(after.id, diffEvents(before, after, now(), actor))
+		} catch (e) {
+			console.error(`event log ${after.id}: not written: ${e instanceof Error ? e.message : String(e)}`)
+		}
+		this.events.emit('activity', after.id)
 	}
 
 	private commit(b: Board) {
@@ -533,25 +597,6 @@ function findMilestone(b: Board, id: string): Milestone {
 function requireActor(actor: string): string {
 	if (typeof actor !== 'string' || !actor.trim()) fail('actor is required: pass a short stable name for you or your session')
 	return actor.trim()
-}
-
-/** Ready = open for work (backlog or ready), not blocked, and not a parent with open children. */
-function isReady(b: Board, t: Ticket): boolean {
-	if (t.status !== 'backlog' && t.status !== 'ready') return false
-	if (b.tickets.some((c) => c.parent === t.id && c.status !== 'done')) return false
-	return blockedBy(b, t).length === 0
-}
-
-const PRIORITY_RANK: Record<Priority, number> = { urgent: 0, high: 1, medium: 2, low: 3, none: 4 }
-
-/** Status ready before backlog, then milestone order, then priority (urgent first), then id. */
-function workOrder(b: Board) {
-	const ms = new Map(b.milestones.map((m, i) => [m.id, i]))
-	return (x: Ticket, y: Ticket) =>
-		(x.status === 'ready' ? 0 : 1) - (y.status === 'ready' ? 0 : 1) ||
-		(ms.get(x.milestone) ?? 0) - (ms.get(y.milestone) ?? 0) ||
-		PRIORITY_RANK[x.priority] - PRIORITY_RANK[y.priority] ||
-		compareIds(x.id, y.id)
 }
 
 function readyHint(b: Board, filteredOut: boolean): string {

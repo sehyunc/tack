@@ -12,6 +12,7 @@ import {
 	milestoneShapeId,
 	openAtom,
 	postOp,
+	readOnlyAtom,
 	saveCollapsed,
 	showToast,
 	ticketsById,
@@ -159,6 +160,8 @@ export function installGuards(editor: Editor) {
 				showToast('Expand the milestone to remove this line', 'info')
 				return false
 			}
+			// The phone layout is read-only: a line is never removed there.
+			if (readOnlyAtom.get()) return false
 			const key = `${from}__${to}`
 			if (!pending.has(key)) {
 				pending.add(key)

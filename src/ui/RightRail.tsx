@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useValue } from 'tldraw'
 import { STATUSES, STATUS_NAMES, Status, Ticket, blocksOf, childrenOf, compareIds, statusCounts, ticketPrompt } from '../shared/model'
 import { STATUS_COLOR } from './shapes'
 import { Markdown } from './Markdown'
 import { selectTicket } from './actions'
-import { boardAtom, getEditor, postOp, showToast, ticketsById } from './state'
+import { boardAtom, getEditor, showToast, ticketsById } from './state'
 
 /** The selected ticket: exactly one selected card. */
 function useSelectedTicket(): string | null {
@@ -100,7 +100,6 @@ function shortTime(iso: string): string {
 	return d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
 }
 
-/** Comments and close reason that agents write through MCP. Hidden when the ticket has neither. */
 function Activity({ ticket: t }: { ticket: Ticket }) {
 	const comments = t.comments ?? []
 	if (!comments.length && !t.close_reason) return null
@@ -144,38 +143,28 @@ async function copyText(text: string): Promise<boolean> {
 	}
 }
 
+const BEADS_STATUSES: Record<Status, string[]> = {
+	blocked: ['open'],
+	ready: ['open'],
+	in_progress: ['in_progress'],
+	needs_human: ['open'],
+	deferred: ['deferred'],
+	done: ['closed'],
+}
+
+const capital = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s)
+
 function TicketPanel({ ticket: t }: { ticket: Ticket }) {
 	const board = useValue('board', () => boardAtom.get(), [])!
-	const [menu, setMenu] = useState(false)
 	const [copied, setCopied] = useState(false)
-	const menuRef = useRef<HTMLDivElement>(null)
 	const ms = board.milestones.find((m) => m.id === t.milestone)
 	const parent = t.parent ? board.tickets.find((x) => x.id === t.parent) : undefined
 	const c = STATUS_COLOR[t.status]
+	const rawStatus = BEADS_STATUSES[t.status].includes(t.beads_status) ? null : t.beads_status
 
 	useEffect(() => {
-		setMenu(false)
 		setCopied(false)
 	}, [t.id])
-
-	useEffect(() => {
-		if (!menu) return
-		const onDown = (e: PointerEvent) => {
-			if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenu(false)
-		}
-		window.addEventListener('pointerdown', onDown)
-		return () => window.removeEventListener('pointerdown', onDown)
-	}, [menu])
-
-	const setStatus = async (s: Status) => {
-		setMenu(false)
-		if (s === t.status) return
-		// Optimistic update; the live channel brings the stored value.
-		const b = boardAtom.get()
-		if (b) boardAtom.set({ ...b, tickets: b.tickets.map((x) => (x.id === t.id ? { ...x, status: s } : x)) })
-		const ok = await postOp({ op: 'set_status', id: t.id, status: s })
-		if (!ok && b) boardAtom.set(b)
-	}
 
 	return (
 		<div data-testid="ticket-panel" data-ticket-id={t.id} className="vib-panel" style={{ ['--wash' as string]: c.wash, ['--stripe' as string]: c.stripe }}>
@@ -187,33 +176,14 @@ function TicketPanel({ ticket: t }: { ticket: Ticket }) {
 				<div className="vib-panel__meta">
 					<span className="vib-dot" style={{ background: c.dot }} />
 					<span className="vib-panel__id">{t.id}</span>
-					<span className="vib-muted">• {t.priority === 'none' ? 'No priority' : t.priority[0].toUpperCase() + t.priority.slice(1)}</span>
+					{t.type !== 'task' && <span className="vib-muted" data-testid="ticket-type">• {capital(t.type)}</span>}
+					<span className="vib-muted">• {t.priority === 'none' ? 'No priority' : capital(t.priority)}</span>
 					<span className="vib-spacer" />
-					<div className="vib-status" ref={menuRef}>
-						<button data-testid="status-control" className="vib-status__btn" onClick={() => setMenu(!menu)} aria-haspopup="listbox" aria-expanded={menu}>
-							<span className="vib-dot" style={{ background: c.dot }} />
-							{STATUS_NAMES[t.status]}
-							<span className="vib-caret is-open" />
-						</button>
-						{menu && (
-							<div className="vib-status__menu" role="listbox">
-								{STATUSES.map((s) => (
-									<button
-										key={s}
-										role="option"
-										aria-selected={s === t.status}
-										data-testid="status-option"
-										data-status={s}
-										className={`vib-status__opt${s === t.status ? ' is-current' : ''}`}
-										onClick={() => void setStatus(s)}
-									>
-										<span className="vib-dot" style={{ background: STATUS_COLOR[s].dot }} />
-										{STATUS_NAMES[s]}
-									</button>
-								))}
-							</div>
-						)}
-					</div>
+					<span data-testid="ticket-status" data-status={t.status} data-beads-status={t.beads_status} className="vib-status">
+						<span className="vib-dot" style={{ background: c.dot }} />
+						{STATUS_NAMES[t.status]}
+						{rawStatus && <span className="vib-muted">• {rawStatus}</span>}
+					</span>
 					{t.assignee ? (
 						<span className="vib-avatar vib-avatar--lg" title={t.assignee}>
 							{t.assignee.slice(0, 1).toUpperCase()}
@@ -223,7 +193,7 @@ function TicketPanel({ ticket: t }: { ticket: Ticket }) {
 					)}
 				</div>
 				<div className="vib-iconrow">
-					<button className="vib-iconbtn" title="Copy link to this ticket" aria-label="Copy link" onClick={() => void copyText(`${location.origin}/b/${board.id}?ticket=${t.id}`)}>
+					<button className="vib-iconbtn" title="Copy link to this ticket" aria-label="Copy link" onClick={() => void copyText(`${location.origin}/b/${board.id}?ticket=${encodeURIComponent(t.id)}`)}>
 						<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
 							<path d="M6.5 9.5a3 3 0 0 0 4.2 0l2-2a3 3 0 0 0-4.2-4.2l-.8.8M9.5 6.5a3 3 0 0 0-4.2 0l-2 2a3 3 0 0 0 4.2 4.2l.8-.8" />
 						</svg>
@@ -242,8 +212,14 @@ function TicketPanel({ ticket: t }: { ticket: Ticket }) {
 						</svg>
 					</button>
 				</div>
-				{t.labels.length > 0 && (
+				{(t.labels.length > 0 || t.assignee) && (
 					<div className="vib-labels">
+						{t.assignee && (
+							<span className="vib-label" data-testid="ticket-assignee">
+								<span className="vib-muted">Assignee</span>
+								{t.assignee}
+							</span>
+						)}
 						{t.labels.map((l) => (
 							<span key={l} className="vib-label">
 								<span className="vib-dot vib-dot--sm" style={{ background: c.dot }} />

@@ -1,26 +1,12 @@
-// Playwright test of the phone layout of tack (viewport below 768 px).
-// Plain Node. Uses playwright-core with the system Chrome, and the MCP SDK for the agent side.
-// Starts the built server (npm run build first) on a free port in 5880-5899,
-// with BOARD_DATA_DIR = a temp copy of scripts/fixtures/demo.json and scripts/fixtures/with-children.json.
-// Usage (in app/): npm run test:mobile
-import { spawn } from 'node:child_process'
-import fs from 'node:fs'
-import net from 'node:net'
-import os from 'node:os'
-import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright-core'
-import { Client } from '@modelcontextprotocol/sdk/client/index.js'
-import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
+import { bdJson, bdRun, sleep, startFixture, startServer } from './harness.mjs'
 
-const APP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const DEMO = path.join(APP, 'scripts/fixtures/demo.json')
-const FIXTURE = path.join(APP, 'scripts/fixtures/with-children.json')
+const PORT = Number(process.argv[2] ?? 5890)
 const BOARD = 'with-children'
 const ACTOR = 'mobile-test'
 const PHONE = { width: 390, height: 844 }
+const LIVE_MS = 3000
 
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 
 let passes = 0
@@ -31,8 +17,7 @@ function ok(cond, msg, detail = '') {
 	console.log(`${cond ? 'ok  ' : 'FAIL'} ${msg}${!cond && detail ? `\n     ${detail}` : ''}`)
 }
 
-/** Poll fn until it returns a truthy value, or until ms pass. A throw counts as false. */
-async function waitFor(fn, ms = 2000, step = 50) {
+async function waitFor(fn, ms = LIVE_MS, step = 50) {
 	const t0 = Date.now()
 	for (;;) {
 		let v = false
@@ -45,7 +30,6 @@ async function waitFor(fn, ms = 2000, step = 50) {
 	}
 }
 
-/** Run one group of checks. An exception fails the group and the run goes on. */
 async function section(name, fn) {
 	try {
 		await fn()
@@ -54,61 +38,10 @@ async function section(name, fn) {
 	}
 }
 
-// ---------- ports, data, server ----------
-
-function portFree(port) {
-	return new Promise((resolve) => {
-		const s = net.createServer()
-		s.once('error', () => resolve(false))
-		s.listen(port, '127.0.0.1', () => s.close(() => resolve(true)))
-	})
-}
-
-async function freePort() {
-	for (let p = 5880; p <= 5899; p++) if (await portFree(p)) return p
-	throw new Error('no free port in 5880-5899')
-}
-
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vib-mobile-'))
-let port = 0
+let fixture = null
+let server = null
 let base = ''
-let child = null
-let serverLog = ''
-
-const running = (c) => !!c && c.exitCode === null && c.signalCode === null
-
-function startServer() {
-	serverLog = ''
-	child = spawn(process.execPath, ['dist-server/index.mjs'], {
-		cwd: APP,
-		env: { ...process.env, PORT: String(port), BOARD_DATA_DIR: dir },
-		stdio: ['ignore', 'pipe', 'pipe'],
-	})
-	child.stdout.on('data', (d) => (serverLog += d))
-	child.stderr.on('data', (d) => (serverLog += d))
-}
-
-async function waitHealthy() {
-	const c = child
-	for (let i = 0; i < 100; i++) {
-		if (!running(c)) throw new Error(`server exited:\n${serverLog}`)
-		try {
-			if ((await fetch(`${base}/healthz`)).ok) return
-		} catch {}
-		await sleep(100)
-	}
-	throw new Error(`server did not start:\n${serverLog}`)
-}
-
-/** Stop only the child this script started. */
-async function stopServer() {
-	const c = child
-	child = null
-	if (!running(c)) return
-	const exited = new Promise((r) => c.once('exit', r))
-	c.kill('SIGTERM')
-	await exited
-}
+let ws = ''
 
 async function api(p) {
 	const r = await fetch(`${base}${p}`)
@@ -116,24 +49,14 @@ async function api(p) {
 	return r.json()
 }
 
-// ---------- MCP ----------
+const bd = (args) => bdRun(ws, args, ACTOR)
 
-let mcp = null
-async function connectMcp() {
-	if (mcp) await mcp.close().catch(() => {})
-	mcp = new Client({ name: 'mobile-test', version: '0.0.1' })
-	await mcp.connect(new StreamableHTTPClientTransport(new URL(`${base}/mcp`)))
+function readyCards(board) {
+	const status = new Map(board.tickets.map((t) => [t.id, t.status]))
+	return bdJson(ws, ['ready', '--limit', '0'])
+		.map((r) => r.id)
+		.filter((id) => status.get(id) === 'ready')
 }
-
-/** Call a tool. Returns the parsed JSON of its one text item. Throws on isError. */
-async function tool(name, args) {
-	const r = await mcp.callTool({ name, arguments: args })
-	const text = r.content?.[0]?.text ?? ''
-	if (r.isError) throw new Error(`${name}: ${text}`)
-	return JSON.parse(text)
-}
-
-// ---------- browser ----------
 
 let browser = null
 const contexts = []
@@ -151,7 +74,6 @@ async function closeContexts() {
 	while (contexts.length) await contexts.pop().close().catch(() => {})
 }
 
-/** Open the board on the phone and wait for the Now groups. */
 async function openPhone(page, hash = '') {
 	await page.goto(`${base}/b/${BOARD}${hash}`)
 	await page.waitForFunction(() => document.querySelectorAll('[data-testid="m-group"]').length === 4, null, { timeout: 15000 })
@@ -164,8 +86,9 @@ const ticketIds = (page, scope) => page.$$eval(`${scope} [data-testid="m-ticket"
 const textOf = (page, sel) => page.$eval(sel, (e) => e.textContent ?? '')
 const pageTicket = (page) => page.$eval('[data-testid="m-ticket-page"]', (e) => e.dataset.ticketId).catch(() => null)
 const waitTicketPage = (page, id, ms = 5000) => waitFor(async () => (await pageTicket(page)) === id, ms)
+const events = (page) =>
+	page.$$eval('[data-testid="m-event"]', (els) => els.map((e) => ({ kind: e.dataset.kind, ticket: e.dataset.ticketId, text: e.textContent ?? '' })))
 
-/** Time of a ticket for the Done group: closed_at, else updated_at. */
 function doneTime(t) {
 	const n = Date.parse(t.closed_at ?? t.updated_at ?? '')
 	return Number.isNaN(n) ? 0 : n
@@ -181,7 +104,6 @@ async function panelVisible(page, id) {
 	return page.locator(`[data-testid="m-${id}"]`).isVisible()
 }
 
-/** Overflow check: document width and every element of the phone app outside the canvas. */
 async function overflow(page, label) {
 	const r = await page.evaluate(() => {
 		const W = window.innerWidth
@@ -205,34 +127,41 @@ async function overflow(page, label) {
 	ok(!bad, `no horizontal overflow at ${r.innerWidth} wide: ${label}`, `scrollWidth ${r.scrollWidth}; offenders ${JSON.stringify(r.offenders.slice(0, 10))}`)
 }
 
-const logged = async () =>
-	(await api(`/api/boards/${BOARD}/activity?limit=2000`)).events.map((e) => e.id).filter((id) => id.startsWith('L'))
+async function stopFixtureServer() {
+	process.kill(fixture.pid, 'SIGTERM')
+	const gone = await waitFor(() => {
+		try {
+			process.kill(fixture.pid, 0)
+			return false
+		} catch {
+			return true
+		}
+	}, 10000)
+	if (!gone) throw new Error(`server ${fixture.pid} did not stop`)
+}
 
-// ---------- run ----------
+const allActivity = async () => (await api(`/api/boards/${BOARD}/activity?limit=0`)).events
 
 let claimed = ''
 
 try {
-	fs.copyFileSync(DEMO, path.join(dir, 'demo.json'))
-	fs.copyFileSync(FIXTURE, path.join(dir, 'with-children.json'))
-	port = await freePort()
-	base = `http://127.0.0.1:${port}`
-	startServer()
-	await waitHealthy()
-	await connectMcp()
+	fixture = await startFixture({ port: PORT })
+	server = fixture
+	base = fixture.base
+	ws = fixture.workspaces[BOARD]
 	browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', headless: true })
 
-	// ---------- setup: one claimed ticket, with a comment ----------
 	await section('setup', async () => {
-		const rd = await tool('ready', { board: BOARD, limit: 0 })
-		if (!rd.tickets.length) throw new Error(`no ready ticket on ${BOARD}`)
-		claimed = rd.tickets[0].id
-		await tool('claim', { board: BOARD, id: claimed, actor: ACTOR })
-		await tool('comment', { board: BOARD, id: claimed, actor: ACTOR, text: 'mobile setup comment' })
-		ok(true, `setup: ${claimed} claimed and commented`)
+		const board = await api(`/api/boards/${BOARD}`)
+		const ready = readyCards(board)
+		if (!ready.length) throw new Error(`no ready card on ${BOARD}`)
+		claimed = ready[0]
+		bd(['update', claimed, '--claim'])
+		bd(['comment', claimed, 'mobile setup comment'])
+		const t = (await api(`/api/boards/${BOARD}`)).tickets.find((x) => x.id === claimed)
+		ok(t?.status === 'in_progress' && t.assignee === ACTOR && t.comments.at(-1)?.text === 'mobile setup comment', `setup: ${claimed} claimed by ${ACTOR} and commented`, JSON.stringify(t))
 	})
 
-	// ---------- 1. tabs ----------
 	await section('check 1', async () => {
 		const page = await phone()
 		await openPhone(page)
@@ -249,18 +178,17 @@ try {
 		await page.close()
 	})
 
-	// ---------- 2. Now groups ----------
 	await section('check 2', async () => {
 		const page = await phone()
 		await openPhone(page)
 		const board = await api(`/api/boards/${BOARD}`)
-		const rd = await tool('ready', { board: BOARD, limit: 0 })
+		const ready = readyCards(board)
 		const T = board.tickets
 		const doneSorted = T.filter((t) => t.status === 'done').sort((x, y) => doneTime(y) - doneTime(x))
 		const want = {
-			working: T.filter((t) => t.status === 'in_progress' || t.status === 'in_review').length,
+			working: T.filter((t) => t.status === 'in_progress').length,
 			needs: T.filter((t) => t.status === 'needs_human').length,
-			next: rd.total,
+			next: ready.length,
 			done: doneSorted.length,
 		}
 
@@ -275,14 +203,16 @@ try {
 		const shownWorking = await ticketIds(page, group('working'))
 		const shownNeeds = await ticketIds(page, group('needs'))
 		ok(shownWorking.length === want.working && shownNeeds.length === want.needs, 'working and needs show every ticket', `working ${shownWorking.length}, needs ${shownNeeds.length}`)
+		ok(shownWorking.includes(claimed), `working shows the claimed ${claimed}`)
+		const humans = T.filter((t) => t.labels.includes('human')).map((t) => t.id).sort()
+		ok(same([...shownNeeds].sort(), humans), 'Needs you = the cards with label human', `shown ${shownNeeds.join(',')}; want ${humans.join(',')}`)
 
 		const shownNext = await ticketIds(page, group('next'))
-		const wantNext = rd.tickets.slice(0, 5).map((t) => t.id)
-		ok(same(shownNext, wantNext), `next shows the first 5 ready ids in order`, `shown ${shownNext.join(',')}; want ${wantNext.join(',')}`)
+		ok(same(shownNext, ready.slice(0, 5)), 'Up next shows the first 5 bd ready cards in bd order', `shown ${shownNext.join(',')}; want ${ready.slice(0, 5).join(',')}`)
 
 		const shownDone = await ticketIds(page, group('done'))
 		const wantDone = doneSorted.slice(0, 5).map((t) => t.id)
-		ok(same(shownDone, wantDone), `done shows the 5 newest by closed_at`, `shown ${shownDone.join(',')}; want ${wantDone.join(',')}`)
+		ok(same(shownDone, wantDone), 'done shows the 5 newest by closed_at', `shown ${shownDone.join(',')}; want ${wantDone.join(',')}`)
 
 		for (const [g, n] of [
 			['next', want.next],
@@ -292,10 +222,15 @@ try {
 			const wantMore = n > 5 ? [`${n - 5} more`] : []
 			ok(same(more, wantMore), `${g}: more button ${wantMore.length ? `"${wantMore[0]}"` : 'absent'}`, `shown ${JSON.stringify(more)}`)
 		}
+
+		if (want.next > 5) {
+			await page.locator(`${group('next')} [data-testid="m-more"]`).tap()
+			const all = await ticketIds(page, group('next'))
+			ok(same(all, ready), 'Up next after "more" = every bd ready card in bd order', `shown ${all.join(',')}; want ${ready.join(',')}`)
+		}
 		await page.close()
 	})
 
-	// ---------- 3. ticket page from each tab, back, reload ----------
 	await section('check 3: from Now', async () => {
 		const page = await phone()
 		await openPhone(page)
@@ -341,11 +276,14 @@ try {
 		ok(cands.length > 0, `visible cards on the Board tab (${cands.length})`)
 		if (cands.length) {
 			const c = cands[0]
+			const before = await page.$eval(`[data-testid="card"][data-ticket-id="${c.id}"]`, (e) => JSON.stringify(e.getBoundingClientRect()))
 			await page.touchscreen.tap(c.x + c.w / 2, c.y + c.h / 2)
 			ok(await waitTicketPage(page, c.id), `ticket page opens from Board (${c.id})`)
 			await page.goBack()
 			ok(await waitFor(async () => (await pageTicket(page)) === null), 'back closes the ticket page opened from Board')
 			ok((await activeTab(page)) === 'board', 'Board tab still active after back')
+			const after = await page.$eval(`[data-testid="card"][data-ticket-id="${c.id}"]`, (e) => JSON.stringify(e.getBoundingClientRect()))
+			ok(before === after, `tap leaves the card where it was (${c.id})`, `${before} -> ${after}`)
 		}
 		await page.close()
 	})
@@ -357,10 +295,9 @@ try {
 		await page.locator(`${group('working')} [data-testid="m-ticket"]`).first().tap()
 		ok(await waitTicketPage(page, id), `reload setup: ticket page open (${id})`)
 		await page.reload()
-		ok(await waitTicketPage(page, id), 'reload with a ticket page open shows the page again')
+		ok(await waitTicketPage(page, id, 15000), 'reload with a ticket page open shows the page again')
 		await page.close()
 
-		// A page loaded directly on a ticket: back closes the ticket and stays in the app.
 		const direct = await phone()
 		await direct.goto(`${base}/b/${BOARD}#activity/t/${id}`)
 		ok(await waitTicketPage(direct, id, 15000), `direct load of #activity/t/${id} shows the ticket page`)
@@ -369,7 +306,6 @@ try {
 		ok(direct.url().startsWith(`${base}/b/${BOARD}`) && (await activeTab(direct)) === 'activity', `back after a direct load stays on the Activity tab (${direct.url()})`)
 		await direct.close()
 
-		// The same from "/" (the app moves to /b/<board> after the board list loads).
 		const root = await phone()
 		await root.goto(`${base}/#now/t/${id}`)
 		ok(await waitTicketPage(root, id, 15000), `direct load of /#now/t/${id} shows the ticket page`)
@@ -381,70 +317,106 @@ try {
 		await root.close()
 	})
 
-	// ---------- 4. live updates ----------
-	await section('check 4', async () => {
+	await section('check 4: live comment and close', async () => {
 		const page = await phone()
 		await openPhone(page)
 		const text = `mobile live ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
-		await tool('comment', { board: BOARD, id: claimed, actor: ACTOR, text })
+		const t0 = bd(['comment', claimed, text]).end
 		const cardClamp = `${group('working')} [data-testid="m-ticket"][data-ticket-id="${claimed}"] .m-clamp`
-		const t0 = Date.now()
-		const shown = await waitFor(async () => (await textOf(page, cardClamp)).includes(text), 2000)
-		ok(shown, `comment shows in the working card within 2 s (${Date.now() - t0} ms)`)
+		const shown = await waitFor(async () => (await textOf(page, cardClamp)).includes(text))
+		ok(shown, `bd comment shows in the working card in under 3 s after the write (${Date.now() - t0} ms)`)
 
 		await tab(page, 'activity').tap()
-		const top = await waitFor(async () => {
-			const first = await page.$$eval('[data-testid="m-event"]', (els) => els.slice(0, 3).map((e) => [e.dataset.kind, e.dataset.ticketId]))
-			return first.some(([k, t]) => k === 'comment' && t === claimed)
-		}, 2000)
-		ok(top, 'Activity shows a comment event for the ticket in the first 3 entries within 2 s')
+		const top = await waitFor(async () => (await events(page)).slice(0, 3).some((e) => e.kind === 'comment' && e.ticket === claimed && e.text.includes(text)))
+		ok(top, 'Activity shows the comment event in the first 3 entries in under 3 s')
+		const ev = (await allActivity()).find((e) => e.kind === 'comment' && e.ticket === claimed && e.text === text)
+		ok(/^J\d+$/.test(ev?.id ?? '') && ev.actor === ACTOR, `the comment event comes from the bd journal with the actor (${ev?.id}, ${ev?.actor})`, JSON.stringify(ev))
 
-		await tool('close', { board: BOARD, id: claimed, actor: ACTOR, reason: 'mobile test close' })
 		await tab(page, 'now').tap()
-		const t1 = Date.now()
-		const inDone = await waitFor(async () => (await ticketIds(page, group('done'))).includes(claimed), 2000)
-		ok(inDone, `closed ticket is in the done group within 2 s (${Date.now() - t1} ms)`)
+		const t1 = bd(['close', claimed, '-r', 'mobile test close']).end
+		const inDone = await waitFor(async () => (await ticketIds(page, group('done'))).includes(claimed))
+		ok(inDone, `closed ticket is in the done group in under 3 s after the write (${Date.now() - t1} ms)`)
 		const stillWorking = (await ticketIds(page, group('working'))).includes(claimed)
 		ok(!stillWorking, 'closed ticket left the working group')
+		ok((await ticketIds(page, group('done')))[0] === claimed, 'closed ticket is the first of done')
 
 		await tab(page, 'activity').tap()
-		const closedEv = await waitFor(
-			() => page.$$eval(`[data-testid="m-event"][data-kind="closed"][data-ticket-id="${claimed}"]`, (els) => els.length > 0),
-			2000,
+		const closedEv = await waitFor(async () =>
+			(await events(page)).some((e) => e.kind === 'closed' && e.ticket === claimed && e.text.includes('mobile test close')),
 		)
-		ok(closedEv, 'Activity shows a closed event for the ticket within 2 s')
+		ok(closedEv, 'Activity shows a closed event with the reason in under 3 s')
 		await page.close()
 	})
 
-	// ---------- 5. restart keeps the logged events ----------
-	await section('check 5', async () => {
-		const before = await logged()
-		ok(before.length > 0, `logged (L) events exist before restart (${before.length})`)
-		await closeContexts()
-		await stopServer()
-		startServer()
-		await waitHealthy()
-		await connectMcp()
-		const after = new Set(await logged())
-		const missing = before.filter((id) => !after.has(id))
-		ok(missing.length === 0, `all ${before.length} logged events are present after restart`, `missing: ${missing.slice(0, 10).join(', ')}`)
-		const b = await api(`/api/boards/${BOARD}`)
-		ok(b.tickets.find((t) => t.id === claimed)?.status === 'done', `${claimed} is still done after restart`)
+	await section('check 4: live claim and human', async () => {
+		const page = await phone()
+		await openPhone(page)
+		let board = await api(`/api/boards/${BOARD}`)
+		const ready = readyCards(board)
+		const [toClaim, toAsk] = ready
+		if (!toAsk) throw new Error('fewer than 2 ready cards')
 
-		// limit: 0 = all, a bad value is refused.
-		const all = (await api(`/api/boards/${BOARD}/activity?limit=0`)).events.length
-		const two = (await api(`/api/boards/${BOARD}/activity?limit=2`)).events.length
-		const bad = (await fetch(`${base}/api/boards/${BOARD}/activity?limit=abc`)).status
-		ok(all > two && two === 2 && bad === 400, `activity limit: 0 gives all (${all}), 2 gives 2 (${two}), "abc" gives 400 (${bad})`)
+		const t0 = bd(['update', toClaim, '--claim']).end
+		const working = await waitFor(async () => (await ticketIds(page, group('working'))).includes(toClaim))
+		ok(working, `bd update --claim moves ${toClaim} to working in under 3 s after the write (${Date.now() - t0} ms)`)
+		const after = readyCards(await api(`/api/boards/${BOARD}`))
+		const shownNext = await ticketIds(page, group('next'))
+		ok(same(shownNext, after.slice(0, 5)) && !after.includes(toClaim), 'Up next follows bd ready after the claim', `shown ${shownNext.join(',')}; bd ${after.join(',')}`)
 
-		// A second question to the human on a ticket that already waits for the human is a "human" event too.
-		const nh = b.tickets.find((t) => t.status === 'needs_human')
-		await tool('human', { board: BOARD, id: nh.id, actor: ACTOR, question: 'second question' })
-		const ev = (await api(`/api/boards/${BOARD}/activity?limit=5`)).events.find((e) => e.ticket === nh.id)
-		ok(ev?.kind === 'human' && ev?.text === 'second question', `second human handoff on ${nh.id} logs kind human`, JSON.stringify(ev))
+		const question = `Which one, ${Date.now()}?`
+		bd(['label', 'add', toAsk, 'human'])
+		const t1 = bd(['comment', toAsk, question]).end
+		const needs = await waitFor(async () => (await textOf(page, `${group('needs')} [data-testid="m-ticket"][data-ticket-id="${toAsk}"] .m-clamp`)).includes(question))
+		ok(needs, `label human + comment puts ${toAsk} in Needs you with the question in under 3 s after the write (${Date.now() - t1} ms)`)
+		ok(!(await ticketIds(page, group('next'))).includes(toAsk), `${toAsk} left Up next`)
+
+		await tab(page, 'activity').tap()
+		const humanEv = await waitFor(async () => (await events(page)).some((e) => e.kind === 'human' && e.ticket === toAsk))
+		ok(humanEv, `Activity shows a human event for ${toAsk}`)
+		const startedEv = await waitFor(async () => (await events(page)).some((e) => e.kind === 'started' && e.ticket === toClaim))
+		ok(startedEv, `Activity shows a started event for ${toClaim}`)
+
+		await tab(page, 'now').tap()
+		bd(['update', toClaim, '--status', 'open'])
+		const t2 = bd(['reopen', claimed]).end
+		const back = await waitFor(async () => {
+			const done = await ticketIds(page, group('done'))
+			const work = await ticketIds(page, group('working'))
+			return !work.includes(toClaim) && !done.includes(claimed)
+		})
+		ok(back, `bd update --status open and bd reopen show in under 3 s after the write (${Date.now() - t2} ms)`)
+		board = await api(`/api/boards/${BOARD}`)
+		const final = readyCards(board)
+		const shownAll = await waitFor(async () => same(await ticketIds(page, group('next')), final.slice(0, 5)))
+		ok(shownAll, 'Up next follows bd ready after unclaim and reopen', `bd ${final.join(',')}`)
+		await page.close()
 	})
 
-	// ---------- 6. desktop ----------
+	await section('check 5', async () => {
+		const before = await allActivity()
+		ok(before.some((e) => /^J\d+$/.test(e.id)) && before.some((e) => /^S\d+$/.test(e.id)), `activity has journal (J) and synthesized (S) events (${before.length})`)
+		const ids = before.map((e) => e.id)
+		ok(new Set(ids).size === ids.length, 'activity ids are unique')
+		await closeContexts()
+		await stopFixtureServer()
+		server = await startServer({ port: PORT, config: fixture.config })
+		base = server.base
+		const after = await allActivity()
+		const key = (e) => JSON.stringify(e)
+		const a = new Set(after.map(key))
+		const missing = before.filter((e) => !a.has(key(e)))
+		const b = new Set(before.map(key))
+		const extra = after.filter((e) => !b.has(key(e)))
+		ok(missing.length === 0 && extra.length === 0 && after.length === before.length, `the same ${before.length} activity events after a restart`, `missing ${JSON.stringify(missing.slice(0, 3))}\n     extra ${JSON.stringify(extra.slice(0, 3))}`)
+
+		const all = (await api(`/api/boards/${BOARD}/activity?limit=0`)).events.length
+		const two = (await api(`/api/boards/${BOARD}/activity?limit=2`)).events.length
+		const dflt = (await api(`/api/boards/${BOARD}/activity`)).events.length
+		const bad = (await fetch(`${base}/api/boards/${BOARD}/activity?limit=abc`)).status
+		const neg = (await fetch(`${base}/api/boards/${BOARD}/activity?limit=-1`)).status
+		ok(all > two && two === 2 && dflt === Math.min(all, 300) && bad === 400 && neg === 400, `activity limit: 0 gives all (${all}), 2 gives 2 (${two}), none gives ${dflt}, "abc" gives ${bad}, -1 gives ${neg}`)
+	})
+
 	await section('check 6', async () => {
 		const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } })
 		contexts.push(ctx)
@@ -455,10 +427,10 @@ try {
 		ok(await waitFor(async () => (await page.$$('[data-testid="card"]')).length > 0, 15000), 'desktop: cards present')
 	})
 
-	// ---------- 7. no horizontal overflow ----------
 	for (const [w, h] of [
 		[390, 844],
 		[320, 640],
+		[767, 900],
 	]) {
 		await section(`check 7 at ${w}`, async () => {
 			const page = await phone(w, h)
@@ -475,19 +447,19 @@ try {
 		})
 	}
 
-	// ---------- 8. board picker and last board ----------
 	await section('check 8', async () => {
 		const page = await phone()
 		await openPhone(page, '#now')
 		await page.locator('[data-testid="m-board-button"]').tap()
 		ok(await page.locator('[data-testid="m-board-picker"]').isVisible(), 'board picker visible')
-		const listed = await waitFor(async () => (await page.locator('[data-testid="m-board-item"]').count()) === 2, 5000)
-		ok(listed, `picker lists 2 boards (${await page.locator('[data-testid="m-board-item"]').count()})`)
+		const boards = await api('/api/boards')
+		const listed = await waitFor(async () => (await page.locator('[data-testid="m-board-item"]').count()) === boards.length, 5000)
+		ok(listed && boards.length === 2, `picker lists ${boards.length} boards (${await page.locator('[data-testid="m-board-item"]').count()})`)
 		await page.locator('[data-testid="m-board-item"][data-board-id="demo"]').tap()
 		await page.waitForURL(/\/b\/demo/, { timeout: 15000 })
 		ok(new URL(page.url()).pathname === '/b/demo', `picker opens /b/demo (${page.url()})`)
 
-		const name = (await api('/api/boards')).find((b) => b.id === 'demo')?.name
+		const name = boards.find((b) => b.id === 'demo')?.name
 		const p2 = await page.context().newPage()
 		p2.on('pageerror', (e) => pageErrors.push(e.message))
 		await p2.goto(`${base}/`)
@@ -502,9 +474,8 @@ try {
 } finally {
 	await closeContexts()
 	await browser?.close().catch(() => {})
-	await mcp?.close().catch(() => {})
-	await stopServer()
-	fs.rmSync(dir, { recursive: true, force: true })
+	if (server && server !== fixture) await server.stop().catch(() => {})
+	await fixture?.stop().catch(() => {})
 }
 
 console.log(`\n${passes} passed, ${fails} failed`)

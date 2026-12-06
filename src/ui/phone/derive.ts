@@ -16,12 +16,11 @@ const time = (iso: string | undefined) => {
 	return Number.isNaN(n) ? 0 : n
 }
 
-/** Working now, Needs you, Up next (the server's `ready` rule and order), Done lately (newest closed first). */
 export function nowGroups(b: Board): NowGroups {
 	const newest = (x: Ticket, y: Ticket) => time(y.updated_at) - time(x.updated_at)
 	const blocks = openBlocks(b)
 	return {
-		working: b.tickets.filter((t) => t.status === 'in_progress' || t.status === 'in_review').sort(newest),
+		working: b.tickets.filter((t) => t.status === 'in_progress').sort(newest),
 		needs: b.tickets
 			.filter((t) => t.status === 'needs_human')
 			.sort((x, y) => (blocks.get(y.id) ?? 0) - (blocks.get(x.id) ?? 0) || newest(x, y)),
@@ -42,11 +41,10 @@ export function openBlocks(b: Board): Map<string, number> {
 	return m
 }
 
-/** The newest comment of a ticket as plain text, without the prefix that the store adds to a status change. */
 export function newestComment(t: Ticket): { author: string; text: string; created_at: string } | null {
 	const c = t.comments?.at(-1)
 	if (!c) return null
-	return { ...c, text: plainText(c.text.replace(/^(Closed|Needs human|Unclaimed|Reopened): /, '')) }
+	return { ...c, text: plainText(c.text) }
 }
 
 /** Markdown to one line of plain text, for a 2-line preview. */
@@ -103,10 +101,10 @@ export function clock(iso: string): string {
 
 /** Status names of the phone: the human is "you". */
 export const PHONE_STATUS: Record<Status, string> = {
-	backlog: 'Backlog',
+	blocked: 'Blocked',
 	ready: 'Ready',
 	in_progress: 'In progress',
-	in_review: 'In review',
 	needs_human: 'Needs you',
+	deferred: 'Deferred',
 	done: 'Done',
 }

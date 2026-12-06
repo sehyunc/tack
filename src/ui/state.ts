@@ -1,7 +1,7 @@
 // Page state: board data, open parents, layout. Reactive atoms from tldraw's signals library.
 
 import { atom, computed, Editor, TLShapeId, createShapeId } from 'tldraw'
-import { Board, Status, Ticket } from '../shared/model'
+import { Board, Ticket } from '../shared/model'
 import { layout, LayoutOutput } from '../layout/layout'
 
 export const boardAtom = atom<Board | null>('board', null)
@@ -35,8 +35,6 @@ export const chipKey = (mid: string) => `ms:${mid}`
 export const toastAtom = atom<{ text: string; kind: 'error' | 'info'; n: number } | null>('toast', null)
 export const contextOpenAtom = atom<string | null>('contextOpen', null)
 
-/** Phone layout: the canvas is read-only (no blocker drag, no line delete) and a tap on a card calls this. */
-export const readOnlyAtom = atom('readOnly', false)
 let cardTap: ((tid: string) => void) | null = null
 export function setCardTap(fn: ((tid: string) => void) | null) {
 	cardTap = fn
@@ -83,7 +81,8 @@ export const layoutAtom = computed<LayoutOutput | null>('layout', () => {
 
 export const cardShapeId = (tid: string): TLShapeId => createShapeId(`card_${tid}`)
 export const milestoneShapeId = (mid: string): TLShapeId => createShapeId(`ms_${mid}`)
-export const edgeShapeId = (from: string, to: string): TLShapeId => createShapeId(`edge_${from}__${to}`)
+export const edgeShapeId = (from: string, to: string): TLShapeId => createShapeId(`edge_${from.length}_${from}_${to}`)
+export const edgeKey = (from: string, to: string) => JSON.stringify([from, to])
 
 /** Visible card of a ticket: itself, or its parent when the parent is closed. */
 export function visibleCard(tid: string, l: LayoutOutput): string | null {
@@ -135,7 +134,7 @@ export const highlightOf = (editor: Editor) =>
 			cards.set(h, 'source')
 			for (const e of drawnEdges.get()) {
 				if (e.a === h || e.b === h) {
-					edges.add(`${e.from}__${e.to}`)
+					edges.add(edgeKey(e.from, e.to))
 					const other = e.a === h ? e.b : e.a
 					if (!cards.has(other)) cards.set(other, 'linked')
 				}
@@ -156,22 +155,4 @@ export function showToast(text: string, kind: 'error' | 'info' = 'error') {
 	setTimeout(() => {
 		if (toastAtom.get()?.n === n) toastAtom.set(null)
 	}, 4000)
-}
-
-// ---------- server calls ----------
-
-export async function postOp(op: { op: string; id: string; status?: Status; blocker?: string }): Promise<boolean> {
-	const b = boardAtom.get()
-	if (!b) return false
-	const res = await fetch(`/api/boards/${b.id}/op`, {
-		method: 'POST',
-		headers: { 'content-type': 'application/json' },
-		body: JSON.stringify(op),
-	})
-	if (!res.ok) {
-		const body = (await res.json().catch(() => ({}))) as { error?: string }
-		showToast(body.error ?? `Request failed (${res.status})`)
-		return false
-	}
-	return true
 }

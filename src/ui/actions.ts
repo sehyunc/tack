@@ -5,16 +5,15 @@ import {
 	boardAtom,
 	cardShapeId,
 	collapsedAtom,
+	drawnEdges,
+	edgeKey,
 	edgeShapeId,
 	getEditor,
 	highlight,
 	layoutAtom,
 	milestoneShapeId,
 	openAtom,
-	postOp,
-	readOnlyAtom,
 	saveCollapsed,
-	showToast,
 	ticketsById,
 } from './state'
 
@@ -36,9 +35,9 @@ function liftEdges(editor: Editor) {
 	const h = highlight(editor).get()
 	const want: TLShapeId[] = []
 	if (h.hovered) {
-		for (const key of h.edges) {
-			const [from, to] = key.split('__')
-			const id = edgeShapeId(from, to)
+		for (const e of drawnEdges.get()) {
+			if (!h.edges.has(edgeKey(e.from, e.to))) continue
+			const id = edgeShapeId(e.from, e.to)
 			if (edgeIndex.has(id) && editor.getShape(id)) want.push(id)
 		}
 	}
@@ -145,29 +144,12 @@ export function applyLayout() {
 	})
 }
 
-/** Keep the user from moving, editing or deleting app shapes (B7); delete of a line removes the blocker (B6). */
 export function installGuards(editor: Editor) {
 	react('lift-on-edges', () => liftEdges(editor))
 	const isApp = (s: TLShape) => APP_TYPES.has(s.type)
 	editor.sideEffects.registerBeforeChangeHandler('shape', (prev, next) => (applying || !isApp(prev) ? next : prev))
-	const pending = new Set<string>()
 	editor.sideEffects.registerBeforeDeleteHandler('shape', (shape) => {
 		if (applying || !isApp(shape)) return
-		if (shape.type === EDGE) {
-			const { from, to, vf, vt } = shape.props as { from: string; to: string; vf: string; vt: string }
-			if (vf || vt) {
-				// A line at a chip stands for one or more blockers of hidden tickets.
-				showToast('Expand the milestone to remove this line', 'info')
-				return false
-			}
-			// The phone layout is read-only: a line is never removed there.
-			if (readOnlyAtom.get()) return false
-			const key = `${from}__${to}`
-			if (!pending.has(key)) {
-				pending.add(key)
-				void postOp({ op: 'remove_blocker', id: to, blocker: from }).finally(() => pending.delete(key))
-			}
-		}
 		return false
 	})
 	// Shapes that the user makes (paste, drawing tools) are not part of the board.

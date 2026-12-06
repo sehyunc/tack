@@ -3,11 +3,10 @@
 
 import { ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { useValue } from 'tldraw'
-import type { BoardEvent } from '../../../server/events'
-import { Board, Status, Ticket, blocksOf, childrenOf, statusCounts } from '../../shared/model'
+import { Board, BoardEvent, Status, Ticket, blocksOf, childrenOf, statusCounts } from '../../shared/model'
 import { STATUS_COLOR } from '../shapes'
 import { Markdown } from '../Markdown'
-import { boardAtom, readOnlyAtom, setCardTap } from '../state'
+import { boardAtom, setCardTap } from '../state'
 import { BoardCanvas } from '../App'
 import { CAP, PHONE_STATUS, age, clock, dayKey, dayLabel, newestComment, nowGroups, openBlocks, plainText } from './derive'
 
@@ -107,10 +106,8 @@ export function PhoneApp() {
 	}, [go])
 
 	useEffect(() => {
-		readOnlyAtom.set(true)
 		setCardTap(openTicket)
 		return () => {
-			readOnlyAtom.set(false)
 			setCardTap(null)
 		}
 	}, [openTicket])
@@ -213,7 +210,6 @@ function NowTab({ board: b, now, open }: { board: Board; now: number; open: (id:
 							<div className="m-meta">
 								{[t.id, t.assignee, msName(t), `updated ${age(t.updated_at, now)}`].filter(Boolean).join(' · ')}
 							</div>
-							{t.status === 'in_review' && <span className="m-tag">In review</span>}
 							{c && <div className="m-clamp">{c.text}</div>}
 						</Card>
 					)
@@ -305,10 +301,10 @@ const KIND_COLOR: Record<BoardEvent['kind'], string> = {
 	closed: STATUS_COLOR.done.dot,
 	human: STATUS_COLOR.needs_human.dot,
 	status: STATUS_COLOR.ready.dot,
-	created: STATUS_COLOR.backlog.dot,
+	created: STATUS_COLOR.blocked.dot,
 	blocker_added: STATUS_COLOR.ready.dot,
 	blocker_removed: STATUS_COLOR.ready.dot,
-	deleted: STATUS_COLOR.backlog.dot,
+	deleted: STATUS_COLOR.blocked.dot,
 }
 
 function headline(e: BoardEvent): string {
@@ -339,9 +335,9 @@ function headline(e: BoardEvent): string {
 function Strip({ board }: { board: Board }) {
 	const c = statusCounts(board)
 	const items: { key: string; label: string; n: number; s: Status }[] = [
-		{ key: 'working', label: 'Working', n: c.in_progress + c.in_review, s: 'in_progress' },
+		{ key: 'working', label: 'Working', n: c.in_progress, s: 'in_progress' },
 		{ key: 'needs', label: 'Needs you', n: c.needs_human, s: 'needs_human' },
-		{ key: 'open', label: 'Open', n: c.backlog + c.ready, s: 'backlog' },
+		{ key: 'open', label: 'Open', n: c.blocked + c.ready + c.deferred, s: 'blocked' },
 		{ key: 'done', label: 'Done', n: c.done, s: 'done' },
 	]
 	return (
@@ -479,7 +475,7 @@ function TicketPage({
 	const parent = t?.parent ? b.tickets.find((x) => x.id === t.parent) : undefined
 	const kids = t ? childrenOf(b, t.id) : []
 	const comments = [...(t?.comments ?? [])].reverse()
-	const c = t ? STATUS_COLOR[t.status] : STATUS_COLOR.backlog
+	const c = t ? STATUS_COLOR[t.status] : STATUS_COLOR.blocked
 	const pageRef = useRef<HTMLDivElement>(null)
 	useEffect(() => {
 		// Focus moves into the page, and back to where it was when the page closes.

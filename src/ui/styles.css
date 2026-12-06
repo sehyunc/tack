@@ -361,40 +361,6 @@ button {
 	border: 1.5px dashed #c7c7cc;
 	box-sizing: border-box;
 }
-.vib-link-handle {
-	position: absolute;
-	right: calc(-1 * var(--sp-2));
-	top: 50%;
-	width: var(--icon-md);
-	height: var(--icon-md);
-	margin-top: calc(-1 * var(--sp-2));
-	border-radius: 50%;
-	background: #fff;
-	border: 2px solid var(--vib-blue);
-	box-sizing: border-box;
-	cursor: crosshair;
-	opacity: 0;
-	pointer-events: all;
-	z-index: 2;
-}
-.vib-card:hover > .vib-link-handle,
-.vib-card[data-highlight='source'] > .vib-link-handle {
-	opacity: 1;
-}
-.vib-drag-line {
-	position: fixed;
-	inset: 0;
-	pointer-events: none;
-	z-index: 10000;
-}
-.vib-drag-line line {
-	stroke: var(--vib-blue);
-	stroke-width: 2;
-	stroke-dasharray: 6 4;
-}
-.vib-drag-line circle {
-	fill: var(--vib-blue);
-}
 
 /* ---------- milestone frame ---------- */
 .vib-ms {
@@ -901,6 +867,7 @@ button {
 	display: flex;
 	align-items: center;
 	gap: var(--sp-2);
+	flex-wrap: wrap;
 	min-height: var(--h-control);
 	font-size: var(--fs-body);
 	line-height: var(--lh-body);
@@ -931,9 +898,6 @@ button {
 	background: var(--vib-fill);
 }
 .vib-status {
-	position: relative;
-}
-.vib-status__btn {
 	box-sizing: border-box;
 	display: inline-flex;
 	align-items: center;
@@ -943,41 +907,8 @@ button {
 	border: 1px solid var(--vib-line);
 	border-radius: var(--r-md);
 	background: #fff;
-	cursor: pointer;
 	font-size: var(--fs-body);
 	line-height: var(--lh-body);
-}
-/* menu: radius 12 with 4 padding, so its rows take 12 - 4 = 8 */
-.vib-status__menu {
-	position: absolute;
-	right: 0;
-	top: calc(100% + var(--sp-1));
-	z-index: 20;
-	background: #fff;
-	border: 1px solid var(--vib-line);
-	border-radius: var(--r-lg);
-	box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
-	padding: var(--sp-1);
-	min-width: 168px;
-}
-.vib-status__opt {
-	display: flex;
-	width: 100%;
-	align-items: center;
-	gap: var(--sp-2);
-	height: var(--h-control);
-	padding: 0 var(--row-pad);
-	border: none;
-	background: transparent;
-	border-radius: var(--r-md);
-	cursor: pointer;
-	text-align: left;
-	font-size: var(--fs-body);
-	line-height: var(--lh-body);
-}
-.vib-status__opt:hover,
-.vib-status__opt.is-current {
-	background: var(--vib-fill);
 }
 .vib-labels {
 	display: flex;
@@ -1372,16 +1303,6 @@ button {
 	line-height: 21px;
 	color: var(--vib-text-2);
 	overflow-wrap: anywhere;
-}
-.m-tag {
-	display: inline-block;
-	margin-top: var(--sp-2);
-	padding: 0 var(--sp-2);
-	border-radius: var(--r-sm);
-	background: var(--wash);
-	font-size: var(--m-fs-label);
-	line-height: var(--m-lh-label);
-	font-weight: var(--fw-medium);
 }
 
 /* list rows */

@@ -1,19 +1,22 @@
-// Shared data model: used by the server (store, MCP) and by the page.
-
-export const STATUSES = ['backlog', 'ready', 'in_progress', 'in_review', 'needs_human', 'done'] as const
+export const STATUSES = ['blocked', 'ready', 'in_progress', 'needs_human', 'deferred', 'done'] as const
 export type Status = (typeof STATUSES)[number]
 
 export const STATUS_NAMES: Record<Status, string> = {
-	backlog: 'Backlog',
+	blocked: 'Blocked',
 	ready: 'Ready to start',
 	in_progress: 'In Progress',
-	in_review: 'In Review',
 	needs_human: 'Needs S',
+	deferred: 'Deferred',
 	done: 'Done',
 }
 
 export const PRIORITIES = ['none', 'low', 'medium', 'high', 'urgent'] as const
 export type Priority = (typeof PRIORITIES)[number]
+
+export const HUMAN_LABEL = 'human'
+export const CONTEXT_LABEL = 'context'
+export const NO_EPIC = 'no-epic'
+export const HIDDEN_TYPES: readonly string[] = ['message', 'event', 'gate', 'molecule']
 
 export interface Milestone {
 	id: string
@@ -24,6 +27,8 @@ export interface Ticket {
 	id: string
 	title: string
 	status: Status
+	beads_status: string
+	type: string
 	milestone: string
 	parent: string | null
 	blockers: string[]
@@ -33,7 +38,6 @@ export interface Ticket {
 	description: string
 	created_at: string
 	updated_at: string
-	/** Optional agent-workflow fields. Absent when never set; never written as defaults. */
 	started_at?: string
 	closed_at?: string
 	close_reason?: string
@@ -41,7 +45,6 @@ export interface Ticket {
 }
 
 export interface Comment {
-	/** k1, k2, ... per ticket; never reused. */
 	id: string
 	author: string
 	text: string
@@ -58,12 +61,28 @@ export interface ContextDoc {
 export interface Board {
 	id: string
 	name: string
-	prefix: string
-	/** Next ticket number; never goes down, so a deleted id is not used again. */
-	next_id?: number
+	workspace: string
 	milestones: Milestone[]
 	tickets: Ticket[]
 	context: ContextDoc[]
+	ready: string[]
+}
+
+export type EventKind = 'created' | 'started' | 'comment' | 'closed' | 'human' | 'status' | 'blocker_added' | 'blocker_removed' | 'deleted'
+
+export interface BoardEvent {
+	id: string
+	ts: string
+	board: string
+	kind: EventKind
+	ticket: string
+	title: string
+	actor?: string
+	text?: string
+	from?: Status
+	to?: Status
+	other?: string
+	synthetic?: true
 }
 
 export interface MilestoneProgress {
@@ -100,10 +119,6 @@ export function childrenOf(board: Board, id: string): string[] {
 	return board.tickets.filter((t) => t.parent === id).map((t) => t.id)
 }
 
-/**
- * Ids of the tickets that block `t` now: its own blockers that are not done, then the blockers of its
- * parent that are not done. Empty when the ticket is not blocked.
- */
 export function blockedBy(board: Board, t: Ticket): string[] {
 	const byId = new Map(board.tickets.map((x) => [x.id, x]))
 	const open = (ids: string[]) => ids.filter((x) => byId.get(x)?.status !== 'done')
@@ -113,7 +128,6 @@ export function blockedBy(board: Board, t: Ticket): string[] {
 	return out
 }
 
-/** Numeric part of an id such as "MA-12", for a natural sort. */
 export function idNumber(id: string): number {
 	const m = /(\d+)$/.exec(id)
 	return m ? Number(m[1]) : Number.MAX_SAFE_INTEGER
@@ -125,7 +139,6 @@ export function compareIds(a: string, b: string): number {
 	return a < b ? -1 : a > b ? 1 : 0
 }
 
-/** The text of "Copy as prompt". The page and the MCP tool get_ticket_prompt use this one function. */
 export function ticketPrompt(board: Board, id: string): string {
 	const byId = new Map(board.tickets.map((t) => [t.id, t]))
 	const t = byId.get(id)
@@ -138,6 +151,7 @@ export function ticketPrompt(board: Board, id: string): string {
 	lines.push(`# ${t.id}: ${t.title}`)
 	lines.push('')
 	lines.push(`Board: ${board.name} (${board.id})`)
+	lines.push(`Beads workspace: ${board.workspace}`)
 	lines.push(`Status: ${STATUS_NAMES[t.status]}`)
 	lines.push(`Milestone: ${ms?.name ?? t.milestone}`)
 	if (t.parent) lines.push(`Parent: ${t.parent}: ${byId.get(t.parent)?.title ?? ''}`)
@@ -168,21 +182,12 @@ export function ticketPrompt(board: Board, id: string): string {
 	return lines.join('\n')
 }
 
-/** Ready = open for work (backlog or ready), not blocked, and not a parent with open children. */
-export function isReady(b: Board, t: Ticket): boolean {
-	if (t.status !== 'backlog' && t.status !== 'ready') return false
-	if (b.tickets.some((c) => c.parent === t.id && c.status !== 'done')) return false
-	return blockedBy(b, t).length === 0
+export function isReady(_b: Board, t: Ticket): boolean {
+	return t.status === 'ready'
 }
 
-export const PRIORITY_RANK: Record<Priority, number> = { urgent: 0, high: 1, medium: 2, low: 3, none: 4 }
-
-/** Status ready before backlog, then milestone order, then priority (urgent first), then id. */
 export function workOrder(b: Board) {
-	const ms = new Map(b.milestones.map((m, i) => [m.id, i]))
-	return (x: Ticket, y: Ticket) =>
-		(x.status === 'ready' ? 0 : 1) - (y.status === 'ready' ? 0 : 1) ||
-		(ms.get(x.milestone) ?? 0) - (ms.get(y.milestone) ?? 0) ||
-		PRIORITY_RANK[x.priority] - PRIORITY_RANK[y.priority] ||
-		compareIds(x.id, y.id)
+	const at = new Map(b.ready.map((id, i) => [id, i]))
+	const rank = (t: Ticket) => at.get(t.id) ?? Number.MAX_SAFE_INTEGER
+	return (x: Ticket, y: Ticket) => rank(x) - rank(y) || compareIds(x.id, y.id)
 }

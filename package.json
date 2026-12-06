@@ -10,21 +10,23 @@
     "build:ui": "tsc --noEmit -p tsconfig.json && vite build",
     "start": "node dist-server/index.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "smoke": "node scripts/smoke.mjs",
     "check:layout": "node scripts/check-layout.mjs scripts/fixtures/demo.json scripts/fixtures/with-children.json",
-    "test:mcp": "node scripts/mcp-test.mjs",
-    "test:agent": "node scripts/agent-tools.test.mjs",
+    "fixture": "node scripts/make-fixture.mjs",
+    "migrate": "node scripts/tack-to-beads.mjs",
+    "shots": "node scripts/shots.mjs",
+    "test:smoke": "node scripts/smoke.mjs",
     "test:collapse": "node scripts/collapse.test.mjs",
-    "test:mobile": "node scripts/mobile.test.mjs"
+    "test:mobile": "node scripts/mobile.test.mjs",
+    "test:diff": "node scripts/diff.test.mjs",
+    "test:live": "node scripts/live.test.mjs",
+    "test": "npm run build && npm run check:layout && npm run test:collapse && npm run test:diff && npm run test:smoke && npm run test:mobile && npm run test:live"
   },
   "dependencies": {
     "@fontsource/inter": "5.3.0",
-    "@modelcontextprotocol/sdk": "1.32.2",
     "@tldraw/assets": "5.6.2",
     "react": "19.2.1",
     "react-dom": "19.2.1",
-    "tldraw": "5.6.2",
-    "zod": "3.25.76"
+    "tldraw": "5.6.2"
   },
   "devDependencies": {
     "@types/node": "26.6.11",

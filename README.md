@@ -1,102 +1,107 @@
 # tack
 
-A visual issue board for projects that agents work on.
+A visual board for [beads](https://github.com/gastownhall/beads) (`bd`), the issue tracker that agents use.
 
-Tickets are cards on a canvas. Each card is to the right of the tickets that block it. Agents read and write the board through an MCP server. A human watches the board live in a browser.
+Each beads workspace is one board. Tickets are cards on a canvas. Each card is to the right of the tickets that block it. Agents write with the `bd` command; the page follows each change live. The page is read-only.
 
 ![The board](docs/board.png)
 
 ## What it does
 
 - Puts cards left to right by dependency, with lines between a ticket and its blockers.
-- Groups cards in milestone frames with a progress footer. A milestone can collapse to one chip.
-- Has parent tickets that open and close to show their child tickets.
+- Shows each top-level epic as a frame with a progress footer. A frame can collapse to one chip.
+- Shows a ticket with children as a parent card that opens and closes.
 - Highlights the lines and the linked cards of the card under the pointer.
 - Shows the detail of a ticket in a side panel, with "Copy as prompt".
-- Has a phone layout below a width of 768 px: "Now" (work in progress, your decisions, next work, last results), "Activity" (the changes, newest first) and a read-only board.
-- Serves the same data to agents through MCP: `ready`, `claim`, `comment`, `close` and 23 more tools.
+- Has a phone layout below a width of 768 px: "Now" (work in progress, your decisions, next work, last results), "Activity" (the changes, newest first) and the board.
 
-The agent is the primary writer. On the page, a human can change a ticket status and add or remove a blocker line. All other changes go through MCP.
+## Requirements
+
+- Node 22 or later.
+- `bd` 1.3.1 or later in `PATH`.
 
 ## Quick start
-
-You need Node 22 or later.
 
 ```sh
 git clone https://github.com/sehyunc/tack.git && cd tack
 npm ci
 npm run build
+```
+
+Tell tack which beads workspaces to show. Write a JSON list of folders to `~/.config/tack/workspaces.json`:
+
+```json
+[
+	"/path/to/project-a",
+	{ "path": "/path/to/project-b", "id": "b", "name": "Project B" }
+]
+```
+
+Then start the server and open http://127.0.0.1:5810:
+
+```sh
 npm start
 ```
 
-Open http://127.0.0.1:5810.
+To add a board, add a line to the file. A restart is not necessary.
 
-The board list is empty at first. To see a sample board, stop the server, then:
+To see sample boards, run `npm run fixture /tmp/tack-demo`, then start with `TACK_WORKSPACES=/tmp/tack-demo/workspaces.json npm start`.
 
-```sh
-mkdir -p data && cp scripts/fixtures/demo.json data/
-npm start
-```
+## How beads maps to the board
 
-## Connect an agent
-
-The MCP endpoint is `http://127.0.0.1:5810/mcp` (streamable HTTP, no login).
-
-Claude Code:
-
-```sh
-claude mcp add --transport http tack http://127.0.0.1:5810/mcp
-```
-
-Other clients: add a remote MCP server with that URL.
-
-Then tell the agent, for example: "Make a tack board for this project." The server instructions tell the agent to call `prime` first. `prime` gives the workflow guide and the board state.
-
-### The agent loop
-
-`ready` → `show` → `claim` → `comment` → `close`
-
-| Tool | Function |
+| beads | tack |
 | --- | --- |
-| `prime` | Workflow guide and board state. Call it first. |
-| `ready` | Open tickets with no open blocker, by priority. |
-| `show` | One ticket with its blockers, children and comments. |
-| `claim` / `unclaim` | Take or release a ticket. Only one actor can hold a ticket. |
-| `comment` | Add a note to a ticket. |
-| `close` / `reopen` | Close a ticket with a reason, or open it again. |
-| `human` | Hand a decision to the human (status "needs human"). |
-| `blocked` | Tickets that wait, and what they wait for. |
+| Top-level epic | Frame. Issues with no epic go to the frame "No epic". |
+| Child of an epic | Card |
+| Issue with children | Parent card |
+| `blocks` dependency | Line |
+| Label `human` | "Needs you" |
+| Label `context` | Document in the "Context" list (body in the description) |
+| `bd ready` | "Ready to start". The list is the same as the output of `bd ready`. |
 
-Board tools: `list_boards`, `get_board`, `create_board`, `create_milestone`, `update_milestone`, `list_tickets`, `get_ticket`, `get_ticket_prompt`, `create_ticket`, `update_ticket`, `delete_ticket`, `add_blocker`, `remove_blocker`, `list_context`, `get_context`, `put_context`, `delete_context`.
+System issues (message, event, gate, molecule) do not show.
 
-The loop follows the model of [beads](https://github.com/gastownhall/beads).
+## Activity
+
+Turn on the events journal in each workspace to see each change:
+
+```sh
+bd -C /path/to/project config set events-journal true
+```
+
+Without the journal, Activity shows only the times of creation, start and close, and the comments.
 
 ## Settings
 
 | Variable | Default | Function |
 | --- | --- | --- |
 | `PORT` | `5810` | Port of the server. |
-| `BOARD_DATA_DIR` | `./data` | Folder of the board files. |
+| `TACK_WORKSPACES` | `~/.config/tack/workspaces.json` | Path of the workspace list. |
 | `TLDRAW_LICENSE_KEY` | not set | License key of the tldraw SDK. See "License". |
 
-## Data
+tack calls `bd --readonly` only. It never writes to a workspace.
 
-Each board is one JSON file in `BOARD_DATA_DIR`, with a change log beside it (`<board>.events.jsonl`). There is no database. To make a backup, copy the folder.
+## Move an old tack board to beads
+
+Versions of tack before beads kept each board in a JSON file. To copy one into a beads workspace:
+
+```sh
+npm run migrate -- <board.json> <workspace-folder>
+```
+
+A second run creates nothing new.
 
 ## Security
 
-**The server has no login.** It listens on `127.0.0.1` only. Each program that can connect to the port can read and change all boards. Do not put it on the open internet. To use it from a different machine, use a private network (for example Tailscale or an SSH tunnel).
+**The server has no login.** It listens on `127.0.0.1` only. Each program that can connect to the port can read all boards. Do not put it on the open internet. To use it from a different machine, use a private network (for example Tailscale or an SSH tunnel).
 
 ## Tests
 
 ```sh
-npm run check:layout
-npm run test:collapse
-npm run test:agent
-npm run test:mobile
+npm test
 ```
 
-`npm run test:mcp` and `npm run smoke` need a server that runs on test data. The first lines of `scripts/mcp-test.mjs` and `scripts/smoke.mjs` give the commands. `smoke` needs Google Chrome.
+The tests build beads workspaces in a temporary folder and need `bd` and Google Chrome.
 
 ## License
 

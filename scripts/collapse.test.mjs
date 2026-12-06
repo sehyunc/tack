@@ -1,8 +1,3 @@
-// Collapsed milestone chips in the layout module (npm run test:collapse).
-// (a) Without `collapsed` (and with `collapsed: []`) the output equals the base snapshot
-//     (scripts/fixtures/layout-base-snapshot.json, made from the build before the chip feature).
-// (b) With collapsed milestones the layout rules hold with each chip as the frame of its milestone
-//     and as the card of the line ends.
 import fs from 'node:fs'
 import path from 'node:path'
 import assert from 'node:assert/strict'

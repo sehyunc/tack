@@ -82,9 +82,8 @@ async function fitOnce(phone = false) {
 	if (fitted || !editor || !b) return
 	fitted = true
 	await settle()
-	// Phone: start at readable cards, on the work in progress (else the first open ticket); desktop: fit the board.
 	const focus = phone
-		? (b.tickets.find((t) => t.status === 'in_progress' || t.status === 'in_review') ??
+		? (b.tickets.find((t) => t.status === 'in_progress') ??
 			b.tickets.find((t) => t.status === 'needs_human') ??
 			b.tickets.find((t) => t.status !== 'done'))
 		: undefined
@@ -113,7 +112,6 @@ function boardIdFromPath(): string | null {
 
 const licenseKey = document.querySelector('meta[name="tldraw-license-key"]')?.getAttribute('content') || undefined
 
-/** The tldraw canvas with the board shapes. On the phone it is read-only and starts with the hand tool. */
 export function BoardCanvas({ phone }: { phone: boolean }) {
 	const onMount = (editor: Editor) => {
 		setEditor(editor)
@@ -226,7 +224,7 @@ function DesktopApp() {
 					<span className="vib-topbar__name">{board?.name ?? '…'}</span>
 					<span className="vib-topbar__meta">{board ? `${board.tickets.length} issues` : ''}</span>
 					<span className="vib-topbar__saved">
-						<span className="vib-dot vib-dot--sm" style={{ background: '#c7c7cc' }} /> Saved
+						<span className="vib-dot vib-dot--sm" style={{ background: '#c7c7cc' }} /> Read-only
 					</span>
 					<svg className="vib-topbar__icon" width="16" height="16" viewBox="-1 -1 16 16" aria-hidden>
 						<circle cx="7" cy="3" r="1.2" fill="currentColor" />

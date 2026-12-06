@@ -1,7 +1,5 @@
 // Custom tldraw shapes: ticket card, milestone frame, dependency line.
 
-import { useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
 import {
 	Geometry2d,
 	HTMLContainer,
@@ -17,7 +15,7 @@ import {
 	useValue,
 } from 'tldraw'
 import { STATUS_NAMES, Status, milestoneProgress, progressText } from '../shared/model'
-import { boardAtom, childrenMap, chipKey, getCardTap, highlight, hoveredChipAtom, layoutAtom, openAtom, postOp, readOnlyAtom, showToast, ticketsById } from './state'
+import { boardAtom, childrenMap, chipKey, edgeKey, getCardTap, highlight, hoveredChipAtom, layoutAtom, openAtom, ticketsById } from './state'
 import { FRAME_GAP_Y, FRAME_PAD_TOP, HEAD_BAND } from '../layout/layout'
 import { setCollapsed, toggleParent } from './actions'
 
@@ -38,11 +36,11 @@ export type MilestoneShape = TLShape<typeof MILESTONE>
 export type EdgeShape = TLShape<typeof EDGE>
 
 export const STATUS_COLOR: Record<Status, { stripe: string; wash: string; dot: string }> = {
-	backlog: { stripe: '#d4d4d8', wash: '#ffffff', dot: '#c7c7cc' },
+	blocked: { stripe: '#d4d4d8', wash: '#ffffff', dot: '#c7c7cc' },
 	ready: { stripe: '#5f6368', wash: '#e9eaee', dot: '#7c7f86' },
 	in_progress: { stripe: '#3b82f6', wash: '#e4eefd', dot: '#3b82f6' },
-	in_review: { stripe: '#f59e0b', wash: '#fdf1dc', dot: '#f59e0b' },
 	needs_human: { stripe: '#e5484d', wash: '#fde9ea', dot: '#e5484d' },
+	deferred: { stripe: '#a59cbd', wash: '#f1eff6', dot: '#a59cbd' },
 	done: { stripe: '#46a758', wash: '#e5f3e8', dot: '#46a758' },
 }
 
@@ -109,13 +107,12 @@ function CardView({ shape }: { shape: CardShape }) {
 	const kids = useValue('kids', () => childrenMap.get().get(tid) ?? [], [tid])
 	const kidStatus = useValue(
 		'kidStatus',
-		() => kids.map((k) => ticketsById.get().get(k)?.status ?? 'backlog').join(','),
+		() => kids.map((k) => ticketsById.get().get(k)?.status ?? 'blocked').join(','),
 		[kids],
 	)
 	const isOpen = useValue('open', () => openAtom.get().has(tid), [tid])
 	const hl = useValue('hl', () => highlight(editor).get().cards.get(tid) ?? 'none', [editor, tid])
 	const selected = useValue('sel', () => editor.getSelectedShapeIds().includes(shape.id), [editor, shape.id])
-	const readOnly = useValue('readOnly', () => readOnlyAtom.get(), [])
 	if (!t) return null
 	const isParent = kids.length > 0
 	const c = STATUS_COLOR[t.status]
@@ -133,7 +130,7 @@ function CardView({ shape }: { shape: CardShape }) {
 		<div
 			{...attrs}
 			className={`vib-card${t.parent ? ' vib-card--child' : ''}${isParent ? ' vib-card--parent' : ''}`}
-			onPointerDown={readOnly ? (e) => watchTap(e, tid) : undefined}
+			onPointerDown={(e) => watchTap(e, tid)}
 			style={{
 				width: shape.props.w,
 				height: shape.props.h,
@@ -192,7 +189,6 @@ function CardView({ shape }: { shape: CardShape }) {
 				)}
 			</div>
 			{isParent && isOpen && <div className="vib-card__well" />}
-			{!readOnly && <LinkHandle tid={tid} />}
 		</div>
 	)
 }
@@ -244,78 +240,6 @@ function watchTap(e: React.PointerEvent, tid: string) {
 	window.addEventListener('pointermove', move, true)
 	window.addEventListener('pointerup', up, true)
 	window.addEventListener('pointercancel', abort, true)
-}
-
-/** Drag from this handle to another card: "this card blocks that card" (B6). */
-function LinkHandle({ tid }: { tid: string }) {
-	const [drag, setDrag] = useState<{ x0: number; y0: number; x: number; y: number } | null>(null)
-	const ref = useRef<HTMLDivElement>(null)
-	const end = (e: React.PointerEvent) => {
-		e.stopPropagation()
-		const d = drag
-		setDrag(null)
-		try {
-			ref.current?.releasePointerCapture(e.pointerId)
-		} catch {
-			/* ignore */
-		}
-		if (!d) return
-		const target = document
-			.elementsFromPoint(e.clientX, e.clientY)
-			.map((el) => el.closest('[data-testid="card"]'))
-			.find((el) => el && el.getAttribute('data-ticket-id') !== tid)
-		const to = target?.getAttribute('data-ticket-id')
-		if (!to) return
-		const b = boardAtom.get()
-		const t = b?.tickets.find((x) => x.id === to)
-		if (t?.blockers.includes(tid)) {
-			showToast(`${tid} already blocks ${to}`, 'info')
-			return
-		}
-		void postOp({ op: 'add_blocker', id: to, blocker: tid }).then((ok) => {
-			if (ok) showToast(`${tid} now blocks ${to}`, 'info')
-		})
-	}
-	return (
-		<>
-			<div
-				ref={ref}
-				className="vib-link-handle"
-				data-testid="link-handle"
-				title="Drag to a card: this card blocks it"
-				onPointerDown={(e) => {
-					e.stopPropagation()
-					e.preventDefault()
-					ref.current?.setPointerCapture(e.pointerId)
-					setDrag({ x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY })
-				}}
-				onPointerMove={(e) => {
-					if (!drag) return
-					e.stopPropagation()
-					setDrag({ ...drag, x: e.clientX, y: e.clientY })
-				}}
-				onPointerUp={end}
-				onPointerCancel={(e) => {
-					e.stopPropagation()
-					setDrag(null)
-				}}
-				onTouchStart={stop}
-				onTouchEnd={stop}
-			/>
-			{drag && <DragLine {...drag} />}
-		</>
-	)
-}
-
-/** The line under the pointer while the user draws a blocker; a portal to body, in screen space. */
-function DragLine({ x0, y0, x, y }: { x0: number; y0: number; x: number; y: number }) {
-	return createPortal(
-		<svg className="vib-drag-line" width="100%" height="100%">
-			<line x1={x0} y1={y0} x2={x} y2={y} />
-			<circle cx={x} cy={y} r={5} />
-		</svg>,
-		document.body,
-	)
 }
 
 // ---------------- Milestone frame ----------------
@@ -642,7 +566,7 @@ export class EdgeShapeUtil extends ShapeUtil<EdgeShape> {
 
 function EdgeView({ shape }: { shape: EdgeShape }) {
 	const editor = useEditor()
-	const key = `${shape.props.from}__${shape.props.to}`
+	const key = edgeKey(shape.props.from, shape.props.to)
 	const state = useValue(
 		'edgeHl',
 		() => {
